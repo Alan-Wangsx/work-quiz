@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>知识快测 · Quiz</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- 顶部导航（登录后显示） -->
+  <header id="navbar" class="navbar hidden">
+    <div class="nav-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>知识快测</span>
+      </div>
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-view="quiz">答题</button>
+        <button class="nav-btn" data-view="leaderboard">排行榜</button>
+        <button class="nav-btn hidden" id="nav-admin" data-view="admin">题库管理</button>
+      </nav>
+      <div class="user-menu">
+        <span id="user-name" class="user-name"></span>
+        <button id="logout-btn" class="text-btn">退出</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. 登录 / 注册视图 -->
+    <section id="view-auth" class="card auth-card">
+      <div class="auth-header">
+        <div class="brand-mark">Q</div>
+        <h1 id="auth-title">欢迎回来</h1>
+        <p id="auth-sub" class="muted">登录后开始每日工作知识巩固</p>
+      </div>
+
+      <form id="auth-form" class="stack">
+        <div id="nickname-group" class="field hidden">
+          <label for="auth-nickname">昵称（排行榜展示）</label>
+          <input id="auth-nickname" type="text" placeholder="例如：林小明" maxlength="20" />
+        </div>
+        <div class="field">
+          <label for="auth-email">邮箱账号</label>
+          <input id="auth-email" type="email" required placeholder="name@example.com" />
+        </div>
+        <div class="field">
+          <label for="auth-password">密码</label>
+          <input id="auth-password" type="password" required minlength="6" placeholder="至少 6 位密码" />
+        </div>
+        <p id="auth-msg" class="form-msg hidden"></p>
+        <button type="submit" id="auth-submit" class="btn primary full">登录</button>
+      </form>
+
+      <div class="auth-switch">
+        <span id="auth-switch-text" class="muted">还没有账号？</span>
+        <button id="auth-switch-btn" class="text-btn accent">立即注册</button>
+      </div>
+    </section>
+
+    <!-- 2. 答题视图 -->
+    <section id="view-quiz" class="hidden">
+      <!-- 开始页 -->
+      <div id="quiz-start" class="card hero-card">
+        <span class="pill">每日巩固</span>
+        <h2>准备好开始快速测验了吗？</h2>
+        <p class="muted" id="quiz-meta">每次随机抽取题目，支持选择题与填空题，即时查看解析并计入排行榜。</p>
+        <button id="start-quiz-btn" class="btn primary">开始答题</button>
+      </div>
+
+      <!-- 答题进行中 -->
+      <div id="quiz-play" class="card hidden">
+        <div class="quiz-top">
+          <span id="quiz-progress-text" class="muted">1 / 5</span>
+          <div class="quiz-badges">
+            <span id="quiz-combo" class="pill combo hidden">连对 2</span>
+            <span id="quiz-timer" class="muted mono">00:00</span>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="quiz-progress-bar" class="progress-fill"></div>
+        </div>
+
+        <span id="q-type-tag" class="pill subtle">选择题</span>
+        <h3 id="q-content" class="q-title"></h3>
+
+        <!-- 选择题选项区 -->
+        <div id="q-options" class="options-list"></div>
+
+        <!-- 填空题输入区 -->
+        <div id="q-fill-box" class="fill-box hidden">
+          <input id="q-fill-input" type="text" placeholder="请输入你的答案..." autocomplete="off" />
+          <button id="q-fill-submit" class="btn primary">提交答案</button>
+        </div>
+
+        <!-- 判分反馈与解析 -->
+        <div id="q-feedback" class="feedback hidden">
+          <div id="q-feedback-title" class="feedback-title"></div>
+          <p id="q-feedback-exp" class="feedback-exp"></p>
+          <button id="next-q-btn" class="btn primary full">下一题</button>
+        </div>
+      </div>
+
+      <!-- 结算页 -->
+      <div id="quiz-result" class="card hero-card hidden">
+        <span class="pill">本次完成</span>
+        <div class="result-score" id="res-score">0 分</div>
+        <p class="muted" id="res-detail"></p>
+        <div class="result-actions">
+          <button id="retry-quiz-btn" class="btn primary">再来一轮</button>
+          <button id="goto-rank-btn" class="btn ghost">查看排行榜</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 排行榜视图 -->
+    <section id="view-leaderboard" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <h2>排行榜</h2>
+          <div class="segment" id="rank-tabs">
+            <button class="seg-btn active" data-range="day">日榜</button>
+            <button class="seg-btn" data-range="week">周榜</button>
+            <button class="seg-btn" data-range="month">月榜</button>
+          </div>
+        </div>
+
+        <div id="podium" class="podium"></div>
+        <div id="rank-list" class="rank-list"></div>
+        <div id="my-rank-bar" class="my-rank-bar hidden"></div>
+      </div>
+    </section>
+
+    <!-- 4. 管理员题库面板 -->
+    <section id="view-admin" class="hidden">
+      <div class="card">
+        <h2>新增题目</h2>
+        <form id="admin-form" class="stack">
+          <div class="field">
+            <label for="adm-type">题型</label>
+            <select id="adm-type">
+              <option value="choice">选择题</option>
+              <option value="fill">填空题</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="adm-content">题目内容</label>
+            <textarea id="adm-content" rows="2" required placeholder="输入题干内容..."></textarea>
+          </div>
+          <div id="adm-options-group" class="field">
+            <label for="adm-options">选项（每行一个选项）</label>
+            <textarea id="adm-options" rows="4" placeholder="选项A&#10;选项B&#10;选项C&#10;选项D"></textarea>
+          </div>
+          <div class="field">
+            <label for="adm-answer">标准答案</label>
+            <input id="adm-answer" type="text" required placeholder="选择题填完整选项文本；填空题可用 | 分隔多个同义答案" />
+          </div>
+          <div class="field">
+            <label for="adm-exp">知识点解析（选填）</label>
+            <textarea id="adm-exp" rows="2" placeholder="简短说明为什么选这个答案"></textarea>
+          </div>
+          <p id="adm-msg" class="form-msg hidden"></p>
+          <button type="submit" class="btn primary">添加到题库</button>
+        </form>
+      </div>
+
+      <div class="card" style="margin-top: 16px;">
+        <div class="section-head">
+          <h2>已有题库</h2>
+          <span id="adm-count" class="muted">0 题</span>
+        </div>
+        <div id="adm-list" class="adm-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
