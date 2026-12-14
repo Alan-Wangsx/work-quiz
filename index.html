@@ -21,46 +21,37 @@
       </nav>
       <div class="user-menu">
         <span id="user-name" class="user-name"></span>
+        <button id="open-pwd-btn" class="text-btn">改密</button>
         <button id="logout-btn" class="text-btn">退出</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- 1. 登录 / 注册视图 -->
+    <!-- 1. 仅登录视图（已关闭自主注册） -->
     <section id="view-auth" class="card auth-card">
       <div class="auth-header">
         <div class="brand-mark">Q</div>
-        <h1 id="auth-title">欢迎回来</h1>
-        <p id="auth-sub" class="muted">登录后开始每日工作知识巩固</p>
+        <h1>内部知识快测</h1>
+        <p class="muted">请使用管理员分配的账号登录</p>
       </div>
 
       <form id="auth-form" class="stack">
-        <div id="nickname-group" class="field hidden">
-          <label for="auth-nickname">昵称（排行榜展示）</label>
-          <input id="auth-nickname" type="text" placeholder="例如：林小明" maxlength="20" />
-        </div>
         <div class="field">
           <label for="auth-email">邮箱账号</label>
           <input id="auth-email" type="email" required placeholder="name@example.com" />
         </div>
         <div class="field">
           <label for="auth-password">密码</label>
-          <input id="auth-password" type="password" required minlength="6" placeholder="至少 6 位密码" />
+          <input id="auth-password" type="password" required minlength="6" placeholder="请输入密码" />
         </div>
         <p id="auth-msg" class="form-msg hidden"></p>
         <button type="submit" id="auth-submit" class="btn primary full">登录</button>
       </form>
-
-      <div class="auth-switch">
-        <span id="auth-switch-text" class="muted">还没有账号？</span>
-        <button id="auth-switch-btn" class="text-btn accent">立即注册</button>
-      </div>
     </section>
 
     <!-- 2. 答题视图 -->
     <section id="view-quiz" class="hidden">
-      <!-- 开始页 -->
       <div id="quiz-start" class="card hero-card">
         <span class="pill">每日巩固</span>
         <h2>准备好开始快速测验了吗？</h2>
@@ -68,7 +59,6 @@
         <button id="start-quiz-btn" class="btn primary">开始答题</button>
       </div>
 
-      <!-- 答题进行中 -->
       <div id="quiz-play" class="card hidden">
         <div class="quiz-top">
           <span id="quiz-progress-text" class="muted">1 / 5</span>
@@ -84,16 +74,13 @@
         <span id="q-type-tag" class="pill subtle">选择题</span>
         <h3 id="q-content" class="q-title"></h3>
 
-        <!-- 选择题选项区 -->
         <div id="q-options" class="options-list"></div>
 
-        <!-- 填空题输入区 -->
         <div id="q-fill-box" class="fill-box hidden">
           <input id="q-fill-input" type="text" placeholder="请输入你的答案..." autocomplete="off" />
           <button id="q-fill-submit" class="btn primary">提交答案</button>
         </div>
 
-        <!-- 判分反馈与解析 -->
         <div id="q-feedback" class="feedback hidden">
           <div id="q-feedback-title" class="feedback-title"></div>
           <p id="q-feedback-exp" class="feedback-exp"></p>
@@ -101,7 +88,6 @@
         </div>
       </div>
 
-      <!-- 结算页 -->
       <div id="quiz-result" class="card hero-card hidden">
         <span class="pill">本次完成</span>
         <div class="result-score" id="res-score">0 分</div>
@@ -173,6 +159,28 @@
       </div>
     </section>
   </main>
+
+  <!-- 修改密码弹窗 -->
+  <div id="pwd-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="section-head" style="margin-bottom: 14px;">
+        <h3>修改登录密码</h3>
+        <button id="close-pwd-btn" class="text-btn">关闭</button>
+      </div>
+      <form id="pwd-form" class="stack">
+        <div class="field">
+          <label for="new-pwd">新密码（至少 6 位）</label>
+          <input id="new-pwd" type="password" required minlength="6" placeholder="请输入新密码" />
+        </div>
+        <div class="field">
+          <label for="confirm-pwd">确认新密码</label>
+          <input id="confirm-pwd" type="password" required minlength="6" placeholder="请再次输入新密码" />
+        </div>
+        <p id="pwd-msg" class="form-msg hidden"></p>
+        <button type="submit" class="btn primary full">保存新密码</button>
+      </form>
+    </div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./app.js"></script>
