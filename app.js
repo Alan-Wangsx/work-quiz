@@ -268,35 +268,24 @@ document.querySelectorAll('#rank-tabs .seg-btn').forEach((btn) => {
 });
 
 async function loadLeaderboard(range) {
-  const now = new Date();
-  let start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (range === 'week') {
-    const day = now.getDay() || 7;
-    start.setDate(now.getDate() - day + 1);
-  } else if (range === 'month') {
-    start = new Date(now.getFullYear(), now.getMonth(), 1);
-  }
-
-  const { data } = await sb
-    .from('quiz_logs')
-    .select('score, duration_sec, user_id, profiles(nickname)')
-    .gte('created_at', start.toISOString());
-
-  const map = new Map();
-  (data || []).forEach((row) => {
-    const uid = row.user_id;
-    const nick = Array.isArray(row.profiles) ? row.profiles[0]?.nickname : row.profiles?.nickname;
-    const cur = map.get(uid) || { user_id: uid, nickname: nick || '匿名成员', score: 0, duration: 0 };
-    cur.score += row.score;
-    cur.duration += row.duration_sec;
-    map.set(uid, cur);
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai';
+  const { data, error } = await sb.rpc('get_leaderboard', {
+    p_range: range,
+    p_tz: tz
   });
 
-  const list = Array.from(map.values()).sort((a, b) => b.score - a.score || a.duration - b.duration);
   const podiumEl = $('podium');
   const listEl = $('rank-list');
   const myBar = $('my-rank-bar');
 
+  if (error) {
+    podiumEl.innerHTML = '';
+    listEl.innerHTML = `<p class="muted" style="text-align:center;padding:24px 0;">加载排行榜失败：${escapeHtml(error.message)}</p>`;
+    myBar.classList.add('hidden');
+    return;
+  }
+
+  const list = data || [];
   if (list.length === 0) {
     podiumEl.innerHTML = '';
     listEl.innerHTML = '<p class="muted" style="text-align:center;padding:24px 0;">该时段暂无答题记录，快去抢占榜首吧！</p>';
@@ -329,7 +318,14 @@ async function loadLeaderboard(range) {
   const myIdx = list.findIndex((x) => x.user_id === state.user.id);
   if (myIdx !== -1) {
     const me = list[myIdx];
-    const gapText = myIdx === 0 ? '当前稳居第一' : `距离前一名还差 ${Math.max(1, list[myIdx - 1].score - me.score)} 分`;
+    let gapText = '当前稳居第一';
+    if (myIdx > 0) {
+      const prev = list[myIdx - 1];
+      const scoreDiff = prev.score - me.score;
+      gapText = scoreDiff > 0
+        ? `距离前一名还差 ${scoreDiff} 分`
+        : `与前一名同分，用时多 ${Math.max(1, me.duration - prev.duration)} 秒`;
+    }
     myBar.innerHTML = `<span>我的排名：第 ${myIdx + 1} 名（${me.score} 分）</span><span>${gapText}</span>`;
     myBar.classList.remove('hidden');
   } else {
