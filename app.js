@@ -3,16 +3,13 @@ const SUPABASE_URL = 'https://ckbitizodmgalipgsueq.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_nNybATbJxy7uMuzRbANXfw_HoacG2uf';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// 全局状态
 const state = {
   user: null,
   profile: null,
-  isRegister: false,
+  sessionId: null,
   questions: [],
   quizIndex: 0,
-  score: 0,
-  correctCount: 0,
-  combo: 0,
+  lastResult: null,
   startTime: 0,
   timerId: null,
   rankRange: 'day'
@@ -37,41 +34,20 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
   btn.addEventListener('click', () => showView(btn.dataset.view));
 });
 
-// ========== 3. 账号登录与注册 ==========
-$('auth-switch-btn').addEventListener('click', () => {
-  state.isRegister = !state.isRegister;
-  $('auth-title').textContent = state.isRegister ? '创建账号' : '欢迎回来';
-  $('auth-submit').textContent = state.isRegister ? '注册并登录' : '登录';
-  $('auth-switch-text').textContent = state.isRegister ? '已有账号？' : '还没有账号？';
-  $('auth-switch-btn').textContent = state.isRegister ? '直接登录' : '立即注册';
-  $('nickname-group').classList.toggle('hidden', !state.isRegister);
-  $('auth-msg').classList.add('hidden');
-});
-
+// ========== 3. 账号登录与修改密码 ==========
 $('auth-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('auth-email').value.trim();
   const password = $('auth-password').value;
-  const nickname = $('auth-nickname').value.trim();
   const msgEl = $('auth-msg');
   msgEl.classList.add('hidden');
 
-  let res;
-  if (state.isRegister) {
-    if (!nickname) {
-      msgEl.textContent = '请填写用于排行榜展示的昵称';
-      msgEl.classList.remove('hidden');
-      return;
-    }
-    res = await sb.auth.signUp({ email, password, options: { data: { nickname } } });
-  } else {
-    res = await sb.auth.signInWithPassword({ email, password });
-  }
-
-  if (res.error) {
-    msgEl.textContent = res.error.message;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) {
+    msgEl.textContent = '账号或密码错误，请重试';
     msgEl.classList.remove('hidden');
   } else {
+    $('auth-form').reset();
     await initSession();
   }
 });
@@ -83,6 +59,41 @@ $('logout-btn').addEventListener('click', async () => {
   state.profile = null;
   $('navbar').classList.add('hidden');
   showView('auth');
+});
+
+// 修改密码弹窗交互
+$('open-pwd-btn').addEventListener('click', () => {
+  $('pwd-form').reset();
+  $('pwd-msg').classList.add('hidden');
+  $('pwd-modal').classList.remove('hidden');
+});
+
+$('close-pwd-btn').addEventListener('click', () => $('pwd-modal').classList.add('hidden'));
+$('pwd-modal').addEventListener('click', (e) => {
+  if (e.target === $('pwd-modal')) $('pwd-modal').classList.add('hidden');
+});
+
+$('pwd-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const newPwd = $('new-pwd').value;
+  const confirmPwd = $('confirm-pwd').value;
+  const msgEl = $('pwd-msg');
+
+  if (newPwd !== confirmPwd) {
+    msgEl.className = 'form-msg';
+    msgEl.textContent = '两次输入的新密码不一致';
+    return;
+  }
+
+  const { error } = await sb.auth.updateUser({ password: newPwd });
+  if (error) {
+    msgEl.className = 'form-msg';
+    msgEl.textContent = `修改失败：${error.message}`;
+  } else {
+    msgEl.className = 'form-msg ok';
+    msgEl.textContent = '密码已更新，下次请使用新密码登录';
+    setTimeout(() => $('pwd-modal').classList.add('hidden'), 1200);
+  }
 });
 
 async function initSession() {
@@ -102,25 +113,25 @@ async function initSession() {
   showView('quiz');
 }
 
-// ========== 4. 快速答题逻辑 ==========
+// ========== 4. 服务端 RPC 抽题与判分 ==========
 $('start-quiz-btn').addEventListener('click', startQuiz);
 $('retry-quiz-btn').addEventListener('click', startQuiz);
 $('goto-rank-btn').addEventListener('click', () => showView('leaderboard'));
 
 async function startQuiz() {
-  const { data, error } = await sb.from('questions').select('*');
-  if (error || !data || data.length === 0) {
-    alert('题库暂无题目，请管理员先添加题目。');
+  const { data, error } = await sb.rpc('start_quiz_session', { p_limit: 10 });
+  if (error || !data || !data.questions || data.questions.length === 0) {
+    alert(error ? `开启测验失败：${error.message}` : '题库暂无题目，请管理员先添加题目。');
     return;
   }
-  // 随机打乱并抽取最多 10 题
-  state.questions = data.sort(() => Math.random() - 0.5).slice(0, 10);
+
+  state.sessionId = data.session_id;
+  state.questions = data.questions;
   state.quizIndex = 0;
-  state.score = 0;
-  state.correctCount = 0;
-  state.combo = 0;
+  state.lastResult = null;
   state.startTime = Date.now();
 
+  $('quiz-combo').classList.add('hidden');
   $('quiz-start').classList.add('hidden');
   $('quiz-result').classList.add('hidden');
   $('quiz-play').classList.remove('hidden');
@@ -156,7 +167,7 @@ function renderQuestion() {
       const btn = document.createElement('button');
       btn.className = 'opt-btn';
       btn.textContent = opt;
-      btn.onclick = () => checkAnswer(opt, btn);
+      btn.onclick = () => submitAnswer(opt, btn);
       optBox.appendChild(btn);
     });
   } else {
@@ -172,75 +183,78 @@ function renderQuestion() {
 $('q-fill-submit').addEventListener('click', () => {
   const val = $('q-fill-input').value.trim();
   if (!val) return;
-  checkAnswer(val, null);
+  submitAnswer(val, null);
 });
 
 $('q-fill-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !$('q-fill-submit').disabled) $('q-fill-submit').click();
 });
 
-function checkAnswer(userAns, clickedBtn) {
+async function submitAnswer(userAns, clickedBtn) {
   const q = state.questions[state.quizIndex];
-  const accepted = q.answer.split('|').map((s) => s.trim().toLowerCase());
-  const isRight = accepted.includes(userAns.trim().toLowerCase());
 
+  // 立即锁定输入，防止重复点击
   if (q.type === 'choice') {
-    document.querySelectorAll('.opt-btn').forEach((btn) => {
-      btn.disabled = true;
-      if (accepted.includes(btn.textContent.trim().toLowerCase())) btn.classList.add('correct');
-    });
-    if (!isRight && clickedBtn) clickedBtn.classList.add('wrong');
+    document.querySelectorAll('.opt-btn').forEach((btn) => (btn.disabled = true));
   } else {
     $('q-fill-input').disabled = true;
     $('q-fill-submit').disabled = true;
   }
 
-  if (isRight) {
-    state.correctCount++;
-    state.combo++;
-    state.score += 10 + (state.combo >= 3 ? 2 : 0); // 3连对起每题额外+2分
-  } else {
-    state.combo = 0;
+  const { data, error } = await sb.rpc('submit_quiz_answer', {
+    p_session_id: state.sessionId,
+    p_question_id: q.id,
+    p_user_answer: userAns
+  });
+
+  if (error || !data) {
+    alert(`判分请求失败：${error?.message || '未知错误'}`);
+    return;
+  }
+
+  state.lastResult = data;
+
+  if (q.type === 'choice') {
+    document.querySelectorAll('.opt-btn').forEach((btn) => {
+      if (btn.textContent.trim().toLowerCase() === data.correct_answer.trim().toLowerCase()) {
+        btn.classList.add('correct');
+      }
+    });
+    if (!data.is_correct && clickedBtn) clickedBtn.classList.add('wrong');
   }
 
   const comboEl = $('quiz-combo');
-  if (state.combo >= 2) {
-    comboEl.textContent = `连对 ${state.combo}`;
+  if (data.combo >= 2) {
+    comboEl.textContent = `连对 ${data.combo}`;
     comboEl.classList.remove('hidden');
   } else {
     comboEl.classList.add('hidden');
   }
 
   const fbTitle = $('q-feedback-title');
-  fbTitle.textContent = isRight ? '回答正确' : `回答有误 · 正确答案：${q.answer.split('|')[0]}`;
-  fbTitle.className = `feedback-title ${isRight ? 'ok' : 'bad'}`;
-  $('q-feedback-exp').textContent = q.explanation || '已记录本题结果。';
-  $('next-q-btn').textContent = state.quizIndex + 1 === state.questions.length ? '查看成绩' : '下一题';
+  fbTitle.textContent = data.is_correct ? '回答正确' : `回答有误 · 正确答案：${data.correct_answer}`;
+  fbTitle.className = `feedback-title ${data.is_correct ? 'ok' : 'bad'}`;
+  $('q-feedback-exp').textContent = data.explanation || '已记录本题结果。';
+  $('next-q-btn').textContent = data.finished ? '查看成绩' : '下一题';
   $('q-feedback').classList.remove('hidden');
 }
 
-$('next-q-btn').addEventListener('click', async () => {
-  state.quizIndex++;
-  if (state.quizIndex < state.questions.length) {
-    renderQuestion();
+$('next-q-btn').addEventListener('click', () => {
+  if (state.lastResult && state.lastResult.finished) {
+    showResult();
   } else {
-    await finishQuiz();
+    state.quizIndex++;
+    renderQuestion();
   }
 });
 
-async function finishQuiz() {
+function showResult() {
   clearInterval(state.timerId);
-  const durationSec = Math.max(1, Math.floor((Date.now() - state.startTime) / 1000));
+  const res = state.lastResult;
   $('quiz-play').classList.add('hidden');
   $('quiz-result').classList.remove('hidden');
-  $('res-score').textContent = `${state.score} 分`;
-  $('res-detail').textContent = `共 ${state.questions.length} 题，答对 ${state.correctCount} 题，用时 ${durationSec} 秒`;
-
-  await sb.from('quiz_logs').insert([{
-    user_id: state.user.id,
-    score: state.score,
-    duration_sec: durationSec
-  }]);
+  $('res-score').textContent = `${res.score} 分`;
+  $('res-detail').textContent = `共 ${state.questions.length} 题，答对 ${res.correct_count} 题，服务端计时 ${res.duration_sec} 秒`;
 }
 
 // ========== 5. 排行榜（日/周/月榜） ==========
@@ -278,9 +292,7 @@ async function loadLeaderboard(range) {
     map.set(uid, cur);
   });
 
-  // 按总分降序，同分按总耗时升序
   const list = Array.from(map.values()).sort((a, b) => b.score - a.score || a.duration - b.duration);
-
   const podiumEl = $('podium');
   const listEl = $('rank-list');
   const myBar = $('my-rank-bar');
@@ -292,7 +304,6 @@ async function loadLeaderboard(range) {
     return;
   }
 
-  // 前三名领奖台（展示顺序：第2名、第1名、第3名）
   const top3Order = [1, 0, 2];
   podiumEl.innerHTML = top3Order.map((idx) => {
     const item = list[idx];
@@ -306,7 +317,6 @@ async function loadLeaderboard(range) {
       </div>`;
   }).join('');
 
-  // 第 4 名及以后
   listEl.innerHTML = list.slice(3).map((item, i) => `
     <div class="rank-row ${item.user_id === state.user.id ? 'me' : ''}">
       <div class="rank-left">
@@ -316,7 +326,6 @@ async function loadLeaderboard(range) {
       <span class="mono"><strong>${item.score} 分</strong> · ${item.duration}s</span>
     </div>`).join('');
 
-  // 底部“我的排名”激励条
   const myIdx = list.findIndex((x) => x.user_id === state.user.id);
   if (myIdx !== -1) {
     const me = list[myIdx];
@@ -384,5 +393,4 @@ window.deleteQuestion = async (id) => {
   loadAdminQuestions();
 };
 
-// 启动初始化
 initSession();
