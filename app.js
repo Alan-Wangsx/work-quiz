@@ -19,6 +19,14 @@ const $ = (id) => document.getElementById(id);
 const escapeHtml = (str = '') =>
   String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// 生成 00:00 到 23:30 的整点与半点时间下拉选项
+const TIME_OPTIONS_HTML = '<option value="">选时间</option>' + Array.from({ length: 48 }, (_, i) => {
+  const h = String(Math.floor(i / 2)).padStart(2, '0');
+  const m = i % 2 === 0 ? '00' : '30';
+  const t = `${h}:${m}`;
+  return `<option value="${t}">${t}</option>`;
+}).join('');
+
 // ========== 2. 视图与导航控制 ==========
 function showView(viewName) {
   ['auth', 'quiz', 'leaderboard', 'admin'].forEach((v) => $(`view-${v}`).classList.add('hidden'));
@@ -44,8 +52,8 @@ $('auth-form').addEventListener('submit', async (e) => {
 
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) {
+    msgEl.className = 'form-msg';
     msgEl.textContent = '账号或密码错误，请重试';
-    msgEl.classList.remove('hidden');
   } else {
     $('auth-form').reset();
     await initSession();
@@ -152,17 +160,24 @@ function renderQuestion() {
   const total = state.questions.length;
   $('quiz-progress-text').textContent = `${state.quizIndex + 1} / ${total}`;
   $('quiz-progress-bar').style.width = `${((state.quizIndex + 1) / total) * 100}%`;
-  $('q-type-tag').textContent = q.type === 'choice' ? '选择题' : '填空题';
-  $('q-content').textContent = q.content;
   $('q-feedback').classList.add('hidden');
 
   const optBox = $('q-options');
   const fillBox = $('q-fill-box');
+  const clozeBox = $('q-cloze-box');
+  const clozeSubmit = $('q-cloze-submit');
+
   optBox.innerHTML = '';
+  clozeBox.innerHTML = '';
+  optBox.classList.add('hidden');
+  fillBox.classList.add('hidden');
+  clozeBox.classList.add('hidden');
+  clozeSubmit.classList.add('hidden');
 
   if (q.type === 'choice') {
+    $('q-type-tag').textContent = '选择题';
+    $('q-content').textContent = q.content;
     optBox.classList.remove('hidden');
-    fillBox.classList.add('hidden');
     (q.options || []).forEach((opt) => {
       const btn = document.createElement('button');
       btn.className = 'opt-btn';
@@ -170,13 +185,47 @@ function renderQuestion() {
       btn.onclick = () => submitAnswer(opt, btn);
       optBox.appendChild(btn);
     });
-  } else {
-    optBox.classList.add('hidden');
+  } else if (q.type === 'fill') {
+    $('q-type-tag').textContent = '填空题';
+    $('q-content').textContent = q.content;
     fillBox.classList.remove('hidden');
     $('q-fill-input').value = '';
     $('q-fill-input').disabled = false;
     $('q-fill-submit').disabled = false;
     $('q-fill-input').focus();
+  } else if (q.type === 'cloze') {
+    $('q-type-tag').textContent = '补全信息';
+    $('q-content').textContent = '请根据运营标准补全以下空白处：';
+    clozeBox.classList.remove('hidden');
+    clozeSubmit.classList.remove('hidden');
+    clozeSubmit.disabled = false;
+
+    const blanksMeta = Array.isArray(q.options) ? q.options : [];
+    const parts = q.content.split(/(\{\{\d+\}\})/g);
+    parts.forEach((part) => {
+      const match = part.match(/^\{\{(\d+)\}\}$/);
+      if (!match) {
+        clozeBox.appendChild(document.createTextNode(part));
+      } else {
+        const idx = Number(match[1]);
+        const meta = blanksMeta[idx] || { kind: 'text' };
+        if (meta.kind === 'time') {
+          const sel = document.createElement('select');
+          sel.className = 'cloze-select';
+          sel.dataset.idx = idx;
+          sel.innerHTML = TIME_OPTIONS_HTML;
+          clozeBox.appendChild(sel);
+        } else {
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = `cloze-input ${meta.size || ''}`.trim();
+          inp.dataset.idx = idx;
+          inp.placeholder = '填写';
+          inp.autocomplete = 'off';
+          clozeBox.appendChild(inp);
+        }
+      }
+    });
   }
 }
 
@@ -190,15 +239,28 @@ $('q-fill-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !$('q-fill-submit').disabled) $('q-fill-submit').click();
 });
 
+$('q-cloze-submit').addEventListener('click', () => {
+  const fields = Array.from($('q-cloze-box').querySelectorAll('[data-idx]'))
+    .sort((a, b) => Number(a.dataset.idx) - Number(b.dataset.idx));
+  const values = fields.map((el) => el.value.trim());
+  if (values.some((v) => !v)) {
+    alert('请先完成所有空白处的填写或选择再提交');
+    return;
+  }
+  submitAnswer(JSON.stringify(values), null);
+});
+
 async function submitAnswer(userAns, clickedBtn) {
   const q = state.questions[state.quizIndex];
 
-  // 立即锁定输入，防止重复点击
   if (q.type === 'choice') {
     document.querySelectorAll('.opt-btn').forEach((btn) => (btn.disabled = true));
-  } else {
+  } else if (q.type === 'fill') {
     $('q-fill-input').disabled = true;
     $('q-fill-submit').disabled = true;
+  } else if (q.type === 'cloze') {
+    $('q-cloze-box').querySelectorAll('[data-idx]').forEach((el) => (el.disabled = true));
+    $('q-cloze-submit').disabled = true;
   }
 
   const { data, error } = await sb.rpc('submit_quiz_answer', {
@@ -221,6 +283,11 @@ async function submitAnswer(userAns, clickedBtn) {
       }
     });
     if (!data.is_correct && clickedBtn) clickedBtn.classList.add('wrong');
+  } else if (q.type === 'cloze' && Array.isArray(data.blank_results)) {
+    $('q-cloze-box').querySelectorAll('[data-idx]').forEach((el) => {
+      const idx = Number(el.dataset.idx);
+      el.classList.add(data.blank_results[idx] ? 'cloze-correct' : 'cloze-wrong');
+    });
   }
 
   const comboEl = $('quiz-combo');
@@ -232,7 +299,7 @@ async function submitAnswer(userAns, clickedBtn) {
   }
 
   const fbTitle = $('q-feedback-title');
-  fbTitle.textContent = data.is_correct ? '回答正确' : `回答有误 · 正确答案：${data.correct_answer}`;
+  fbTitle.textContent = data.is_correct ? '全部正确' : `有误 · 正确内容：${data.correct_answer}`;
   fbTitle.className = `feedback-title ${data.is_correct ? 'ok' : 'bad'}`;
   $('q-feedback-exp').textContent = data.explanation || '已记录本题结果。';
   $('next-q-btn').textContent = data.finished ? '查看成绩' : '下一题';
@@ -257,7 +324,7 @@ function showResult() {
   $('res-detail').textContent = `共 ${state.questions.length} 题，答对 ${res.correct_count} 题，服务端计时 ${res.duration_sec} 秒`;
 }
 
-// ========== 5. 排行榜（日/周/月榜） ==========
+// ========== 5. 排行榜（按每日最高分 + 同分按用时排名） ==========
 document.querySelectorAll('#rank-tabs .seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('#rank-tabs .seg-btn').forEach((b) => b.classList.remove('active'));
@@ -372,11 +439,12 @@ $('admin-form').addEventListener('submit', async (e) => {
 async function loadAdminQuestions() {
   const { data } = await sb.from('questions').select('*').order('id', { ascending: false });
   const list = data || [];
+  const typeLabel = { choice: '选择', fill: '填空', cloze: '复合填空' };
   $('adm-count').textContent = `${list.length} 题`;
   $('adm-list').innerHTML = list.map((q) => `
     <div class="adm-item">
       <div>
-        <div class="adm-item-title">[${q.type === 'choice' ? '选择' : '填空'}] ${escapeHtml(q.content)}</div>
+        <div class="adm-item-title">[${typeLabel[q.type] || q.type}] ${escapeHtml(q.content)}</div>
         <div class="muted">答案：${escapeHtml(q.answer)}</div>
       </div>
       <button class="del-btn" onclick="deleteQuestion(${q.id})">删除</button>
