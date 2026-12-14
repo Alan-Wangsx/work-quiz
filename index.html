@@ -28,7 +28,7 @@
   </header>
 
   <main class="container">
-    <!-- 1. 仅登录视图（已关闭自主注册） -->
+    <!-- 1. 登录视图（已关闭自主注册） -->
     <section id="view-auth" class="card auth-card">
       <div class="auth-header">
         <div class="brand-mark">Q</div>
@@ -55,13 +55,13 @@
       <div id="quiz-start" class="card hero-card">
         <span class="pill">每日巩固</span>
         <h2>准备好开始快速测验了吗？</h2>
-        <p class="muted" id="quiz-meta">每次随机抽取题目，支持选择题与填空题，即时查看解析并计入排行榜。</p>
+        <p class="muted" id="quiz-meta">每次随机抽取题目，即时查看解析，每日取最高分计入排行榜。</p>
         <button id="start-quiz-btn" class="btn primary">开始答题</button>
       </div>
 
       <div id="quiz-play" class="card hidden">
         <div class="quiz-top">
-          <span id="quiz-progress-text" class="muted">1 / 5</span>
+          <span id="quiz-progress-text" class="muted">1 / 10</span>
           <div class="quiz-badges">
             <span id="quiz-combo" class="pill combo hidden">连对 2</span>
             <span id="quiz-timer" class="muted mono">00:00</span>
@@ -74,13 +74,20 @@
         <span id="q-type-tag" class="pill subtle">选择题</span>
         <h3 id="q-content" class="q-title"></h3>
 
+        <!-- 选择题选项区 -->
         <div id="q-options" class="options-list"></div>
 
+        <!-- 单空填空区 -->
         <div id="q-fill-box" class="fill-box hidden">
           <input id="q-fill-input" type="text" placeholder="请输入你的答案..." autocomplete="off" />
           <button id="q-fill-submit" class="btn primary">提交答案</button>
         </div>
 
+        <!-- 行内复合填空区（Cloze） -->
+        <div id="q-cloze-box" class="cloze-box hidden"></div>
+        <button id="q-cloze-submit" class="btn primary full hidden" style="margin-top: 16px;">提交答案</button>
+
+        <!-- 判分反馈与解析 -->
         <div id="q-feedback" class="feedback hidden">
           <div id="q-feedback-title" class="feedback-title"></div>
           <p id="q-feedback-exp" class="feedback-exp"></p>
