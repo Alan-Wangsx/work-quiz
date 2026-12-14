@@ -81,7 +81,6 @@ body {
   background: var(--accent); color: #fff; font-weight: 700; font-size: 20px;
   display: grid; place-items: center;
 }
-.auth-switch { text-align: center; margin-top: 18px; font-size: 14px; }
 
 /* 表单与按钮 */
 .stack { display: flex; flex-direction: column; gap: 14px; }
@@ -106,7 +105,7 @@ input:focus, textarea:focus, select:focus {
 .btn.ghost:hover { background: var(--bg); }
 .btn.full { width: 100%; }
 .text-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; }
-.text-btn.accent { color: var(--accent); font-weight: 600; }
+.text-btn:hover { color: var(--text); }
 .form-msg { font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--danger-bg); color: var(--danger); }
 .form-msg.ok { background: var(--success-bg); color: var(--success); }
 
@@ -124,7 +123,7 @@ input:focus, textarea:focus, select:focus {
 .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.25s ease; }
 .q-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
 
-/* 选项与填空 */
+/* 选项与单空填空 */
 .options-list { display: flex; flex-direction: column; gap: 10px; }
 .opt-btn {
   text-align: left; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px;
@@ -134,6 +133,42 @@ input:focus, textarea:focus, select:focus {
 .opt-btn.correct { border-color: var(--success); background: var(--success-bg); color: var(--success); font-weight: 600; }
 .opt-btn.wrong { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
 .fill-box { display: flex; gap: 10px; }
+
+/* 行内复合填空（Cloze） */
+.cloze-box {
+  font-size: 16px;
+  line-height: 2.35;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.cloze-input, .cloze-select {
+  display: inline-block;
+  width: auto;
+  vertical-align: baseline;
+  margin: 0 4px;
+  padding: 4px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1.5px solid #c7d2fe;
+  border-radius: 8px;
+  text-align: center;
+}
+.cloze-input { width: 108px; }
+.cloze-input.sm { width: 82px; }
+.cloze-input.xs { width: 56px; }
+.cloze-select { min-width: 98px; cursor: pointer; }
+.cloze-input.cloze-correct, .cloze-select.cloze-correct {
+  background: var(--success-bg);
+  border-color: var(--success);
+  color: var(--success);
+}
+.cloze-input.cloze-wrong, .cloze-select.cloze-wrong {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+  color: var(--danger);
+}
 
 /* 反馈区与结算 */
 .feedback { margin-top: 20px; padding: 16px; border-radius: 12px; background: var(--bg); }
@@ -173,7 +208,7 @@ input:focus, textarea:focus, select:focus {
 .rank-num { width: 24px; font-weight: 700; color: var(--muted); text-align: center; }
 .my-rank-bar {
   margin-top: 16px; padding: 12px 16px; border-radius: 10px;
-  background: #111827; color: #fff; font-size: 13px; display: flex; justify-content: space-between;
+  background: #111827; color: #fff; font-size: 13px; display: flex; justify-content: space-between; gap: 12px;
 }
 
 /* 管理员题库列表 */
@@ -183,13 +218,8 @@ input:focus, textarea:focus, select:focus {
   display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
 }
 .adm-item-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
-.del-btn { border: none; background: var(--danger-bg); color: var(--danger); padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+.del-btn { border: none; background: var(--danger-bg); color: var(--danger); padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; flex-shrink: 0; }
 
-@media (max-width: 520px) {
-  .card { padding: 20px; }
-  .brand span:last-child { display: none; }
-  .fill-box { flex-direction: column; }
-}
 /* 修改密码弹窗 */
 .modal {
   position: fixed;
@@ -209,4 +239,11 @@ input:focus, textarea:focus, select:focus {
   border-radius: var(--radius);
   padding: 24px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.14);
+}
+
+@media (max-width: 520px) {
+  .card { padding: 20px; }
+  .brand span:last-child { display: none; }
+  .fill-box { flex-direction: column; }
+  .my-rank-bar { flex-direction: column; gap: 4px; }
 }
