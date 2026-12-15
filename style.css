@@ -100,15 +100,6 @@ body {
 .bank-meta { font-size: 13px; color: var(--muted); }
 .bank-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
-/* 登录卡片 */
-.auth-card { max-width: 400px; margin: 48px auto; }
-.auth-header { text-align: center; margin-bottom: 24px; }
-.brand-mark {
-  width: 44px; height: 44px; margin: 0 auto 12px; border-radius: 12px;
-  background: var(--accent); color: #fff; font-weight: 700; font-size: 20px;
-  display: grid; place-items: center;
-}
-
 /* 表单与按钮 */
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
@@ -305,6 +296,154 @@ input:focus, textarea:focus, select:focus {
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.14);
 }
 
+/* ========== 登录页全屏磨砂玻璃（方案 A · 克制中性风格） ========== */
+body.is-auth {
+  padding-bottom: 0;
+  background: #141619;
+}
+body.is-auth .container {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.auth-stage {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  overflow: hidden;
+}
+
+.auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(15, 18, 24, 0.18) 0%, rgba(15, 18, 24, 0.52) 100%),
+    url('./assets/login-bg.jpg') center / cover no-repeat,
+    linear-gradient(135deg, #1f242d 0%, #111318 100%);
+  transform: scale(1.02);
+}
+
+.auth-glass {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 388px;
+  padding: 36px 32px 28px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(22px) saturate(125%);
+  -webkit-backdrop-filter: blur(22px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.auth-header {
+  text-align: center;
+  margin-bottom: 28px;
+}
+.auth-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+.auth-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #111827;
+  line-height: 1.25;
+}
+.auth-subtitle {
+  margin-top: 8px;
+  font-size: 13.5px;
+  color: #4b5563;
+}
+
+.auth-glass .field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #374151;
+  letter-spacing: 0.02em;
+}
+.input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-icon {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: #6b7280;
+  pointer-events: none;
+}
+.auth-glass .input-wrap input {
+  padding: 11px 38px 11px 38px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(17, 24, 39, 0.12);
+  border-radius: 11px;
+  font-size: 14px;
+  color: #111827;
+}
+.auth-glass .input-wrap input:focus {
+  background: #ffffff;
+  border-color: #18181b;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.1);
+}
+
+.pwd-eye {
+  position: absolute;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.pwd-eye:hover {
+  color: #111827;
+  background: rgba(17, 24, 39, 0.06);
+}
+.pwd-eye svg { width: 16px; height: 16px; }
+
+.auth-btn {
+  margin-top: 6px;
+  padding: 12px 18px;
+  border-radius: 11px;
+  background: #18181b;
+  color: #ffffff;
+  font-size: 14.5px;
+  letter-spacing: 0.06em;
+}
+.auth-btn:hover:not(:disabled) { background: #27272a; }
+.auth-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+.auth-footer {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.auth-glass.shake { animation: auth-shake 0.34s ease; }
+
 @media (max-width: 560px) {
   .card { padding: 20px; }
   .brand span:last-child { display: none; }
@@ -314,4 +453,9 @@ input:focus, textarea:focus, select:focus {
   .bank-actions .btn { flex: 1; }
   .fill-box { flex-direction: column; }
   .my-rank-bar { flex-direction: column; gap: 4px; }
+}
+
+@media (max-width: 480px) {
+  .auth-glass { padding: 30px 22px 24px; border-radius: 18px; }
+  .auth-title { font-size: 23px; }
 }
