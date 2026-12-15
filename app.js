@@ -139,15 +139,28 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
   });
 });
 
-// ========== 3. 账号登录与修改密码 ==========
+// ========== 3. 账号登录（支持用户名 / Working ID / 邮箱）与修改密码 ==========
 $('auth-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = $('auth-email').value.trim();
+  const identifier = $('auth-email').value.trim();
   const password = $('auth-password').value;
   const msgEl = $('auth-msg');
   msgEl.classList.add('hidden');
 
-  const { error } = await sb.auth.signInWithPassword({ email, password });
+  let loginEmail = identifier;
+  if (!identifier.includes('@')) {
+    const { data: resolved, error: resolveErr } = await sb.rpc('resolve_login_email', {
+      p_identifier: identifier
+    });
+    if (resolveErr || !resolved) {
+      msgEl.className = 'form-msg';
+      msgEl.textContent = '账号或密码错误，请重试';
+      return;
+    }
+    loginEmail = resolved;
+  }
+
+  const { error } = await sb.auth.signInWithPassword({ email: loginEmail, password });
   if (error) {
     msgEl.className = 'form-msg';
     msgEl.textContent = '账号或密码错误，请重试';
