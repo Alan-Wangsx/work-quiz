@@ -6,7 +6,7 @@
   <title>知识快测 · Quiz</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body>
+<body class="is-auth">
   <!-- 顶部导航（登录后显示） -->
   <header id="navbar" class="navbar hidden">
     <div class="nav-inner">
@@ -29,26 +29,51 @@
   </header>
 
   <main class="container">
-    <!-- 1. 登录视图（支持用户名 / 工号 / 邮箱） -->
-    <section id="view-auth" class="card auth-card">
-      <div class="auth-header">
-        <div class="brand-mark">Q</div>
-        <h1>内部知识快测</h1>
-        <p class="muted">请使用管理员分配的账号登录</p>
-      </div>
+    <!-- 1. 登录视图（方案 A：全屏背景 + 克制磨砂玻璃，无 Logo） -->
+    <section id="view-auth" class="auth-stage">
+      <div class="auth-backdrop" aria-hidden="true"></div>
+      <div class="auth-glass" id="auth-card">
+        <div class="auth-header">
+          <div class="auth-eyebrow">INTERNAL KNOWLEDGE QUIZ</div>
+          <h1 class="auth-title">知识快测</h1>
+          <p class="auth-subtitle" id="auth-greeting">请使用用户名、工号或邮箱登录</p>
+        </div>
 
-      <form id="auth-form" class="stack">
-        <div class="field">
-          <label for="auth-email">用户名 / 工号 / 邮箱</label>
-          <input id="auth-email" type="text" required placeholder="请输入用户名、Working ID 或邮箱" autocomplete="username" />
-        </div>
-        <div class="field">
-          <label for="auth-password">密码</label>
-          <input id="auth-password" type="password" required minlength="6" placeholder="请输入密码" autocomplete="current-password" />
-        </div>
-        <p id="auth-msg" class="form-msg hidden"></p>
-        <button type="submit" id="auth-submit" class="btn primary full">登录</button>
-      </form>
+        <form id="auth-form" class="stack">
+          <div class="field">
+            <label for="auth-email">账号</label>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21a8 8 0 0 0-16 0" />
+                <circle cx="12" cy="8" r="4" />
+              </svg>
+              <input id="auth-email" type="text" required placeholder="用户名 / Working ID / 邮箱" autocomplete="username" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="auth-password">密码</label>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="11" width="16" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+              <input id="auth-password" type="password" required minlength="6" placeholder="请输入密码" autocomplete="current-password" />
+              <button type="button" id="toggle-pwd-btn" class="pwd-eye" aria-label="显示或隐藏密码">
+                <svg id="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <p id="auth-msg" class="form-msg hidden"></p>
+          <button type="submit" id="auth-submit" class="btn auth-btn full">登录</button>
+        </form>
+
+        <p class="auth-footer">仅限内部团队使用 · 忘记密码请联系管理员</p>
+      </div>
     </section>
 
     <!-- 2. 每日挑战首页 -->
