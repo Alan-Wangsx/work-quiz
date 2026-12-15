@@ -114,6 +114,7 @@ const FALLBACK_TIME_OPTIONS_HTML = '<option value="">选时间</option>' + Array
 // ========== 2. 视图与导航控制 ==========
 function showView(viewName) {
   clearInterval(state.timerId);
+  document.body.classList.toggle('is-auth', viewName === 'auth');
   ['auth', 'daily', 'banks', 'play', 'leaderboard', 'admin'].forEach((v) => $(`view-${v}`).classList.add('hidden'));
   $(`view-${viewName}`).classList.remove('hidden');
 
@@ -139,35 +140,70 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
   });
 });
 
-// ========== 3. 账号登录（支持用户名 / Working ID / 邮箱）与修改密码 ==========
+// ========== 3. 登录页交互、账号登录与修改密码 ==========
+(function setAuthGreeting() {
+  const h = new Date().getHours();
+  const hello = h < 6 ? '夜深了' : h < 12 ? '上午好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好';
+  const el = $('auth-greeting');
+  if (el) el.textContent = `${hello}，请使用用户名或工号登录`;
+})();
+
+$('toggle-pwd-btn')?.addEventListener('click', () => {
+  const inp = $('auth-password');
+  const isPwd = inp.type === 'password';
+  inp.type = isPwd ? 'text' : 'password';
+  $('eye-icon').innerHTML = isPwd
+    ? '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a20.8 20.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a20.9 20.9 0 0 1-3.17 4.26"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    : '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>';
+});
+
+function triggerAuthError(text) {
+  const msgEl = $('auth-msg');
+  msgEl.className = 'form-msg';
+  msgEl.textContent = text;
+  const card = $('auth-card');
+  if (card) {
+    card.classList.remove('shake');
+    void card.offsetWidth;
+    card.classList.add('shake');
+  }
+}
+
 $('auth-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const identifier = $('auth-email').value.trim();
   const password = $('auth-password').value;
   const msgEl = $('auth-msg');
+  const submitBtn = $('auth-submit');
+
   msgEl.classList.add('hidden');
+  submitBtn.disabled = true;
+  submitBtn.textContent = '登录中...';
 
-  let loginEmail = identifier;
-  if (!identifier.includes('@')) {
-    const { data: resolved, error: resolveErr } = await sb.rpc('resolve_login_email', {
-      p_identifier: identifier
-    });
-    if (resolveErr || !resolved) {
-      msgEl.className = 'form-msg';
-      msgEl.textContent = '账号或密码错误，请重试';
-      return;
+  try {
+    let loginEmail = identifier;
+    if (!identifier.includes('@')) {
+      const { data: resolved, error: resolveErr } = await sb.rpc('resolve_login_email', {
+        p_identifier: identifier
+      });
+      if (resolveErr || !resolved) {
+        triggerAuthError('账号或密码错误，请重试');
+        return;
+      }
+      loginEmail = resolved;
     }
-    loginEmail = resolved;
-  }
 
-  const { error } = await sb.auth.signInWithPassword({ email: loginEmail, password });
-  if (error) {
-    msgEl.className = 'form-msg';
-    msgEl.textContent = '账号或密码错误，请重试';
-  } else {
-    $('auth-form').reset();
-    markActive(true);
-    await initSession();
+    const { error } = await sb.auth.signInWithPassword({ email: loginEmail, password });
+    if (error) {
+      triggerAuthError('账号或密码错误，请重试');
+    } else {
+      $('auth-form').reset();
+      markActive(true);
+      await initSession();
+    }
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = '登录';
   }
 });
 
