@@ -8,7 +8,7 @@ const state = {
   profile: null,
   sessionId: null,
   quizMode: 'daily',     // 'daily' | 'bank'
-  quizCategory: null,    // 题库名（bank 模式有效）
+  quizCategory: null,
   questions: [],
   quizIndex: 0,
   lastResult: null,
@@ -25,8 +25,8 @@ const getTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Sh
 const escapeHtml = (str = '') =>
   String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// 生成 00:00 到 23:30 的整点与半点时间下拉选项
-const TIME_OPTIONS_HTML = '<option value="">选时间</option>' + Array.from({ length: 48 }, (_, i) => {
+// 兜底时间选项（正常情况下直接渲染后端下发的 10 个随机连续时间）
+const FALLBACK_TIME_OPTIONS_HTML = '<option value="">选时间</option>' + Array.from({ length: 48 }, (_, i) => {
   const h = String(Math.floor(i / 2)).padStart(2, '0');
   const m = i % 2 === 0 ? '00' : '30';
   const t = `${h}:${m}`;
@@ -147,20 +147,21 @@ async function loadDailyStatus() {
 
   if (error || !data) return;
 
-  $('daily-date-pill').textContent = `每日挑战 · ${data.challenge_date}`;
+  $('daily-date-pill').textContent = data.challenge_date;
   if (data.status === 'done') {
     $('daily-title').textContent = '今日挑战已完成';
-    $('daily-desc').textContent = '每天仅限挑战 1 次，明天将自动轮换新的 5 道题。你也可以前往「题库」无限次巩固练习。';
-    doneBox.textContent = `今日得分：${data.score} 分（答对 ${data.correct_count} / ${data.total} 题）`;
+    $('daily-desc').textContent = '从全部题库随机抽取 5 道题，全员题目一致，每人每日仅限挑战 1 次。';
+    const blankInfo = data.total_blanks ? `（答对 ${data.correct_blanks} / ${data.total_blanks} 空）` : '';
+    doneBox.textContent = `今日得分：${data.score} / 100 分${blankInfo}`;
     doneBox.classList.remove('hidden');
     startBtn.classList.add('hidden');
   } else if (data.status === 'in_progress') {
-    $('daily-title').textContent = '今日挑战进行中';
-    $('daily-desc').textContent = `你已完成 ${data.current_index} / ${data.total} 题，点击下方按钮可从断点继续。`;
+    $('daily-title').textContent = '每日挑战';
+    $('daily-desc').textContent = `今日挑战进行中（已完成 ${data.current_index} / ${data.total} 题），点击下方按钮可从断点继续。`;
     startBtn.textContent = '继续今日挑战';
   } else {
-    $('daily-title').textContent = '今日 5 题统一挑战';
-    $('daily-desc').textContent = '每天从全部题库随机抽取 5 道题，全员题目一致，每人每日仅限挑战 1 次。';
+    $('daily-title').textContent = '每日挑战';
+    $('daily-desc').textContent = '从全部题库随机抽取 5 道题，全员题目一致，每人每日仅限挑战 1 次。';
     startBtn.textContent = '开始今日挑战';
   }
 }
@@ -360,7 +361,12 @@ function renderQuestion() {
           const sel = document.createElement('select');
           sel.className = 'cloze-select';
           sel.dataset.idx = idx;
-          sel.innerHTML = TIME_OPTIONS_HTML;
+          if (Array.isArray(meta.choices) && meta.choices.length > 0) {
+            sel.innerHTML = '<option value="">选时间</option>' +
+              meta.choices.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+          } else {
+            sel.innerHTML = FALLBACK_TIME_OPTIONS_HTML;
+          }
           clozeBox.appendChild(sel);
         } else {
           const inp = document.createElement('input');
@@ -464,7 +470,7 @@ function showResult() {
   const isDaily = state.quizMode === 'daily';
   $('res-mode-pill').textContent = isDaily ? '每日挑战完成' : `${state.quizCategory} · 练习完成`;
   $('res-score').textContent = `${res.score} 分`;
-  $('res-detail').textContent = `共 ${state.questions.length} 题，答对 ${res.correct_count} 题，服务端计时 ${res.duration_sec} 秒`;
+  $('res-detail').textContent = `满分 100 分 · 共 ${state.questions.length} 题（${res.total_blanks} 空），答对 ${res.correct_blanks} 空，用时 ${res.duration_sec} 秒`;
 
   const rankHint = $('res-rank-hint');
   if (!isDaily && res.bank_rank) {
@@ -474,7 +480,6 @@ function showResult() {
     rankHint.classList.add('hidden');
   }
 
-  // 每日挑战一天仅 1 次，隐藏“再来一轮”；题库模式可无限次重练
   $('retry-quiz-btn').classList.toggle('hidden', isDaily);
   $('goto-rank-btn').textContent = isDaily ? '查看挑战日榜' : '查看本题库排行榜';
 }
