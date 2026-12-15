@@ -15,7 +15,8 @@
         <span>知识快测</span>
       </div>
       <nav class="nav-tabs">
-        <button class="nav-btn active" data-view="quiz">答题</button>
+        <button class="nav-btn active" data-view="daily">每日挑战</button>
+        <button class="nav-btn" data-view="banks">题库</button>
         <button class="nav-btn" data-view="leaderboard">排行榜</button>
         <button class="nav-btn hidden" id="nav-admin" data-view="admin">题库管理</button>
       </nav>
@@ -28,7 +29,7 @@
   </header>
 
   <main class="container">
-    <!-- 1. 登录视图（已关闭自主注册） -->
+    <!-- 1. 登录视图 -->
     <section id="view-auth" class="card auth-card">
       <div class="auth-header">
         <div class="brand-mark">Q</div>
@@ -50,18 +51,40 @@
       </form>
     </section>
 
-    <!-- 2. 答题视图 -->
-    <section id="view-quiz" class="hidden">
-      <div id="quiz-start" class="card hero-card">
-        <span class="pill">每日巩固</span>
-        <h2>准备好开始快速测验了吗？</h2>
-        <p class="muted" id="quiz-meta">每次随机抽取题目，即时查看解析，每日取最高分计入排行榜。</p>
-        <button id="start-quiz-btn" class="btn primary">开始答题</button>
+    <!-- 2. 每日挑战首页 -->
+    <section id="view-daily" class="hidden">
+      <div class="card hero-card">
+        <span class="pill" id="daily-date-pill">每日挑战</span>
+        <h2 id="daily-title">今日 5 题统一挑战</h2>
+        <p class="muted" id="daily-desc">每天从全部题库随机抽取 5 道题，全员题目一致，每人每日仅限挑战 1 次。</p>
+        <div id="daily-done-box" class="done-box hidden"></div>
+        <div class="result-actions">
+          <button id="start-daily-btn" class="btn primary">开始今日挑战</button>
+          <button id="daily-rank-btn" class="btn ghost">查看挑战日榜</button>
+        </div>
       </div>
+    </section>
 
-      <div id="quiz-play" class="card hidden">
+    <!-- 3. 题库列表页 -->
+    <section id="view-banks" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <h2>专项题库</h2>
+          <span class="muted">固定题目 · 每日不限次数</span>
+        </div>
+        <div id="banks-list" class="banks-grid"></div>
+      </div>
+    </section>
+
+    <!-- 4. 通用答题与结算视图 -->
+    <section id="view-play" class="hidden">
+      <div id="quiz-play" class="card">
         <div class="quiz-top">
-          <span id="quiz-progress-text" class="muted">1 / 10</span>
+          <div class="quiz-top-left">
+            <button id="exit-quiz-btn" class="exit-btn">← 退出</button>
+            <span id="quiz-mode-badge" class="pill">每日挑战</span>
+            <span id="quiz-progress-text" class="muted mono">1 / 5</span>
+          </div>
           <div class="quiz-badges">
             <span id="quiz-combo" class="pill combo hidden">连对 2</span>
             <span id="quiz-timer" class="muted mono">00:00</span>
@@ -74,20 +97,16 @@
         <span id="q-type-tag" class="pill subtle">选择题</span>
         <h3 id="q-content" class="q-title"></h3>
 
-        <!-- 选择题选项区 -->
         <div id="q-options" class="options-list"></div>
 
-        <!-- 单空填空区 -->
         <div id="q-fill-box" class="fill-box hidden">
           <input id="q-fill-input" type="text" placeholder="请输入你的答案..." autocomplete="off" />
           <button id="q-fill-submit" class="btn primary">提交答案</button>
         </div>
 
-        <!-- 行内复合填空区（Cloze） -->
         <div id="q-cloze-box" class="cloze-box hidden"></div>
         <button id="q-cloze-submit" class="btn primary full hidden" style="margin-top: 16px;">提交答案</button>
 
-        <!-- 判分反馈与解析 -->
         <div id="q-feedback" class="feedback hidden">
           <div id="q-feedback-title" class="feedback-title"></div>
           <p id="q-feedback-exp" class="feedback-exp"></p>
@@ -96,26 +115,34 @@
       </div>
 
       <div id="quiz-result" class="card hero-card hidden">
-        <span class="pill">本次完成</span>
+        <span class="pill" id="res-mode-pill">本次完成</span>
         <div class="result-score" id="res-score">0 分</div>
         <p class="muted" id="res-detail"></p>
+        <p class="rank-highlight hidden" id="res-rank-hint"></p>
         <div class="result-actions">
           <button id="retry-quiz-btn" class="btn primary">再来一轮</button>
           <button id="goto-rank-btn" class="btn ghost">查看排行榜</button>
+          <button id="back-home-btn" class="btn ghost">返回</button>
         </div>
       </div>
     </section>
 
-    <!-- 3. 排行榜视图 -->
+    <!-- 5. 排行榜视图（挑战日榜 / 挑战周榜 / 题库榜） -->
     <section id="view-leaderboard" class="hidden">
       <div class="card">
         <div class="section-head">
           <h2>排行榜</h2>
           <div class="segment" id="rank-tabs">
-            <button class="seg-btn active" data-range="day">日榜</button>
-            <button class="seg-btn" data-range="week">周榜</button>
-            <button class="seg-btn" data-range="month">月榜</button>
+            <button class="seg-btn active" data-range="day">挑战日榜</button>
+            <button class="seg-btn" data-range="week">挑战周榜</button>
+            <button class="seg-btn" data-range="bank">题库榜</button>
           </div>
+        </div>
+
+        <!-- 题库榜选择器 -->
+        <div id="rank-bank-bar" class="rank-bank-bar hidden">
+          <label for="rank-bank-select" class="muted">选择查看题库：</label>
+          <select id="rank-bank-select"></select>
         </div>
 
         <div id="podium" class="podium"></div>
@@ -124,43 +151,15 @@
       </div>
     </section>
 
-    <!-- 4. 管理员题库面板 -->
+    <!-- 6. 管理员题库管理（仅查看与删除） -->
     <section id="view-admin" class="hidden">
       <div class="card">
-        <h2>新增题目</h2>
-        <form id="admin-form" class="stack">
-          <div class="field">
-            <label for="adm-type">题型</label>
-            <select id="adm-type">
-              <option value="choice">选择题</option>
-              <option value="fill">填空题</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="adm-content">题目内容</label>
-            <textarea id="adm-content" rows="2" required placeholder="输入题干内容..."></textarea>
-          </div>
-          <div id="adm-options-group" class="field">
-            <label for="adm-options">选项（每行一个选项）</label>
-            <textarea id="adm-options" rows="4" placeholder="选项A&#10;选项B&#10;选项C&#10;选项D"></textarea>
-          </div>
-          <div class="field">
-            <label for="adm-answer">标准答案</label>
-            <input id="adm-answer" type="text" required placeholder="选择题填完整选项文本；填空题可用 | 分隔多个同义答案" />
-          </div>
-          <div class="field">
-            <label for="adm-exp">知识点解析（选填）</label>
-            <textarea id="adm-exp" rows="2" placeholder="简短说明为什么选这个答案"></textarea>
-          </div>
-          <p id="adm-msg" class="form-msg hidden"></p>
-          <button type="submit" class="btn primary">添加到题库</button>
-        </form>
-      </div>
-
-      <div class="card" style="margin-top: 16px;">
         <div class="section-head">
           <h2>已有题库</h2>
-          <span id="adm-count" class="muted">0 题</span>
+          <div class="adm-controls">
+            <select id="adm-cat-filter"></select>
+            <span id="adm-count" class="muted">0 题</span>
+          </div>
         </div>
         <div id="adm-list" class="adm-list"></div>
       </div>
