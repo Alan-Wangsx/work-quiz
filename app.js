@@ -1,7 +1,19 @@
 // ========== 1. 替换为你的 Supabase 配置 ==========
 const SUPABASE_URL = 'https://ckbitizodmgalipgsueq.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_nNybATbJxy7uMuzRbANXfw_HoacG2uf';
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// 判断是否为手机/平板等移动设备（兼容 iPadOS 桌面模式）
+const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    // 手机端持久保活，电脑端关闭标签页/浏览器即清除登录态
+    storage: isMobileDevice ? window.localStorage : window.sessionStorage,
+    persistSession: true,
+    autoRefreshToken: true
+  }
+});
 
 const state = {
   user: null,
@@ -24,6 +36,72 @@ const $ = (id) => document.getElementById(id);
 const getTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai';
 const escapeHtml = (str = '') =>
   String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ========== 电脑端无操作自动登出（手机端不触发） ==========
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 分钟
+const LAST_ACTIVE_KEY = 'quiz_desktop_last_active_at';
+let idleTimerId = null;
+let lastTouchWrite = 0;
+
+function markActive(force = false) {
+  if (isMobileDevice) return;
+  const now = Date.now();
+  if (!force && now - lastTouchWrite < 5000) return;
+  lastTouchWrite = now;
+  window.sessionStorage.setItem(LAST_ACTIVE_KEY, String(now));
+  scheduleIdleCheck();
+}
+
+function isIdleExpired() {
+  if (isMobileDevice) return false;
+  const last = Number(window.sessionStorage.getItem(LAST_ACTIVE_KEY) || 0);
+  return last > 0 && Date.now() - last >= IDLE_TIMEOUT_MS;
+}
+
+function scheduleIdleCheck() {
+  clearTimeout(idleTimerId);
+  if (isMobileDevice || !state.user) return;
+  const last = Number(window.sessionStorage.getItem(LAST_ACTIVE_KEY) || Date.now());
+  const remaining = Math.max(0, IDLE_TIMEOUT_MS - (Date.now() - last));
+  idleTimerId = setTimeout(() => {
+    if (!state.user) return;
+    if (isIdleExpired()) {
+      performLogout('长时间未操作，已自动安全退出，请重新登录');
+    } else {
+      scheduleIdleCheck();
+    }
+  }, remaining);
+}
+
+async function performLogout(reason = '') {
+  clearTimeout(idleTimerId);
+  clearInterval(state.timerId);
+  window.sessionStorage.removeItem(LAST_ACTIVE_KEY);
+  await sb.auth.signOut();
+  state.user = null;
+  state.profile = null;
+  $('navbar').classList.add('hidden');
+  showView('auth');
+  if (reason) {
+    const msgEl = $('auth-msg');
+    msgEl.className = 'form-msg';
+    msgEl.textContent = reason;
+  }
+}
+
+if (!isMobileDevice) {
+  ['click', 'keydown', 'touchstart', 'scroll'].forEach((evt) => {
+    window.addEventListener(evt, () => {
+      if (state.user) markActive();
+    }, { passive: true });
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.user && isIdleExpired()) {
+      performLogout('长时间未操作，已自动安全退出，请重新登录');
+    }
+  });
+}
 
 // 兜底时间选项（正常情况下直接渲染后端下发的 10 个随机连续时间）
 const FALLBACK_TIME_OPTIONS_HTML = '<option value="">选时间</option>' + Array.from({ length: 48 }, (_, i) => {
@@ -75,18 +153,12 @@ $('auth-form').addEventListener('submit', async (e) => {
     msgEl.textContent = '账号或密码错误，请重试';
   } else {
     $('auth-form').reset();
+    markActive(true);
     await initSession();
   }
 });
 
-$('logout-btn').addEventListener('click', async () => {
-  await sb.auth.signOut();
-  clearInterval(state.timerId);
-  state.user = null;
-  state.profile = null;
-  $('navbar').classList.add('hidden');
-  showView('auth');
-});
+$('logout-btn').addEventListener('click', () => performLogout());
 
 $('open-pwd-btn').addEventListener('click', () => {
   $('pwd-form').reset();
@@ -127,7 +199,13 @@ async function initSession() {
     showView('auth');
     return;
   }
+  if (!isMobileDevice && isIdleExpired()) {
+    await performLogout('长时间未操作，已自动安全退出，请重新登录');
+    return;
+  }
   state.user = session.user;
+  markActive(true);
+
   const { data: profile } = await sb.from('profiles').select('*').eq('id', state.user.id).single();
   state.profile = profile || { nickname: state.user.email.split('@')[0], role: 'user' };
 
