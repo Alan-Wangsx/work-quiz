@@ -29,7 +29,7 @@
   </header>
 
   <main class="container">
-    <!-- 1. 登录视图 -->
+    <!-- 1. 登录视图（支持用户名 / 工号 / 邮箱） -->
     <section id="view-auth" class="card auth-card">
       <div class="auth-header">
         <div class="brand-mark">Q</div>
@@ -39,12 +39,12 @@
 
       <form id="auth-form" class="stack">
         <div class="field">
-          <label for="auth-email">邮箱账号</label>
-          <input id="auth-email" type="email" required placeholder="name@example.com" />
+          <label for="auth-email">用户名 / 工号 / 邮箱</label>
+          <input id="auth-email" type="text" required placeholder="请输入用户名、Working ID 或邮箱" autocomplete="username" />
         </div>
         <div class="field">
           <label for="auth-password">密码</label>
-          <input id="auth-password" type="password" required minlength="6" placeholder="请输入密码" />
+          <input id="auth-password" type="password" required minlength="6" placeholder="请输入密码" autocomplete="current-password" />
         </div>
         <p id="auth-msg" class="form-msg hidden"></p>
         <button type="submit" id="auth-submit" class="btn primary full">登录</button>
@@ -150,7 +150,7 @@
       </div>
     </section>
 
-    <!-- 6. 管理员题库管理（仅查看与删除） -->
+    <!-- 6. 管理员题库管理（仅查看筛选与删除） -->
     <section id="view-admin" class="hidden">
       <div class="card">
         <div class="section-head">
