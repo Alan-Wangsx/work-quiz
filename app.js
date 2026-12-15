@@ -7,15 +7,21 @@ const state = {
   user: null,
   profile: null,
   sessionId: null,
+  quizMode: 'daily',     // 'daily' | 'bank'
+  quizCategory: null,    // 题库名（bank 模式有效）
   questions: [],
   quizIndex: 0,
   lastResult: null,
   startTime: 0,
   timerId: null,
-  rankRange: 'day'
+  rankRange: 'day',      // 'day' | 'week' | 'bank'
+  rankCategory: null,
+  banks: [],
+  adminQuestions: []
 };
 
 const $ = (id) => document.getElementById(id);
+const getTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai';
 const escapeHtml = (str = '') =>
   String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -29,17 +35,30 @@ const TIME_OPTIONS_HTML = '<option value="">选时间</option>' + Array.from({ l
 
 // ========== 2. 视图与导航控制 ==========
 function showView(viewName) {
-  ['auth', 'quiz', 'leaderboard', 'admin'].forEach((v) => $(`view-${v}`).classList.add('hidden'));
+  clearInterval(state.timerId);
+  ['auth', 'daily', 'banks', 'play', 'leaderboard', 'admin'].forEach((v) => $(`view-${v}`).classList.add('hidden'));
   $(`view-${viewName}`).classList.remove('hidden');
+
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === viewName);
   });
-  if (viewName === 'leaderboard') loadLeaderboard(state.rankRange);
+
+  if (viewName === 'daily') loadDailyStatus();
+  if (viewName === 'banks') loadBanks();
+  if (viewName === 'leaderboard') openLeaderboardView(state.rankRange, state.rankCategory);
   if (viewName === 'admin') loadAdminQuestions();
 }
 
 document.querySelectorAll('.nav-btn').forEach((btn) => {
-  btn.addEventListener('click', () => showView(btn.dataset.view));
+  btn.addEventListener('click', () => {
+    if (!$('view-play').classList.contains('hidden') && !$('quiz-play').classList.contains('hidden')) {
+      const tip = state.quizMode === 'daily'
+        ? '当前正在进行每日挑战，切换页面将暂时退出（今日进度会保留），确定切换吗？'
+        : '确定离开当前题库练习吗？未完成的练习不会计入排名。';
+      if (!confirm(tip)) return;
+    }
+    showView(btn.dataset.view);
+  });
 });
 
 // ========== 3. 账号登录与修改密码 ==========
@@ -69,13 +88,11 @@ $('logout-btn').addEventListener('click', async () => {
   showView('auth');
 });
 
-// 修改密码弹窗交互
 $('open-pwd-btn').addEventListener('click', () => {
   $('pwd-form').reset();
   $('pwd-msg').classList.add('hidden');
   $('pwd-modal').classList.remove('hidden');
 });
-
 $('close-pwd-btn').addEventListener('click', () => $('pwd-modal').classList.add('hidden'));
 $('pwd-modal').addEventListener('click', (e) => {
   if (e.target === $('pwd-modal')) $('pwd-modal').classList.add('hidden');
@@ -92,7 +109,6 @@ $('pwd-form').addEventListener('submit', async (e) => {
     msgEl.textContent = '两次输入的新密码不一致';
     return;
   }
-
   const { error } = await sb.auth.updateUser({ password: newPwd });
   if (error) {
     msgEl.className = 'form-msg';
@@ -118,42 +134,173 @@ async function initSession() {
   $('user-name').textContent = state.profile.nickname;
   $('nav-admin').classList.toggle('hidden', state.profile.role !== 'admin');
   $('navbar').classList.remove('hidden');
-  showView('quiz');
+  showView('daily');
 }
 
-// ========== 4. 服务端 RPC 抽题与判分 ==========
-$('start-quiz-btn').addEventListener('click', startQuiz);
-$('retry-quiz-btn').addEventListener('click', startQuiz);
-$('goto-rank-btn').addEventListener('click', () => showView('leaderboard'));
+// ========== 4. 每日挑战首页 ==========
+async function loadDailyStatus() {
+  const { data, error } = await sb.rpc('get_daily_status', { p_tz: getTz() });
+  const doneBox = $('daily-done-box');
+  const startBtn = $('start-daily-btn');
+  doneBox.classList.add('hidden');
+  startBtn.classList.remove('hidden');
 
-async function startQuiz() {
-  const { data, error } = await sb.rpc('start_quiz_session', { p_limit: 10 });
-  if (error || !data || !data.questions || data.questions.length === 0) {
-    alert(error ? `开启测验失败：${error.message}` : '题库暂无题目，请管理员先添加题目。');
+  if (error || !data) return;
+
+  $('daily-date-pill').textContent = `每日挑战 · ${data.challenge_date}`;
+  if (data.status === 'done') {
+    $('daily-title').textContent = '今日挑战已完成';
+    $('daily-desc').textContent = '每天仅限挑战 1 次，明天将自动轮换新的 5 道题。你也可以前往「题库」无限次巩固练习。';
+    doneBox.textContent = `今日得分：${data.score} 分（答对 ${data.correct_count} / ${data.total} 题）`;
+    doneBox.classList.remove('hidden');
+    startBtn.classList.add('hidden');
+  } else if (data.status === 'in_progress') {
+    $('daily-title').textContent = '今日挑战进行中';
+    $('daily-desc').textContent = `你已完成 ${data.current_index} / ${data.total} 题，点击下方按钮可从断点继续。`;
+    startBtn.textContent = '继续今日挑战';
+  } else {
+    $('daily-title').textContent = '今日 5 题统一挑战';
+    $('daily-desc').textContent = '每天从全部题库随机抽取 5 道题，全员题目一致，每人每日仅限挑战 1 次。';
+    startBtn.textContent = '开始今日挑战';
+  }
+}
+
+$('start-daily-btn').addEventListener('click', startDailyChallenge);
+$('daily-rank-btn').addEventListener('click', () => {
+  state.rankRange = 'day';
+  showView('leaderboard');
+});
+
+async function startDailyChallenge() {
+  const { data, error } = await sb.rpc('start_daily_challenge', { p_tz: getTz() });
+  if (error || !data) {
+    alert(`开启每日挑战失败：${error?.message || '未知错误'}`);
+    return;
+  }
+  if (data.empty) {
+    alert('题库暂无题目，请管理员先导入题目。');
+    return;
+  }
+  if (data.already_done) {
+    loadDailyStatus();
+    return;
+  }
+  launchQuizRunner({
+    sessionId: data.session_id,
+    mode: 'daily',
+    category: null,
+    questions: data.questions,
+    startIndex: data.current_index || 0,
+    combo: data.combo || 0,
+    elapsedSec: data.elapsed_sec || 0
+  });
+}
+
+// ========== 5. 题库列表页 ==========
+async function loadBanks() {
+  const { data, error } = await sb.rpc('get_question_banks');
+  const box = $('banks-list');
+  if (error) {
+    box.innerHTML = `<p class="muted">加载题库失败：${escapeHtml(error.message)}</p>`;
+    return;
+  }
+  state.banks = data || [];
+  if (state.banks.length === 0) {
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:24px 0;">暂无可用题库。</p>';
     return;
   }
 
-  state.sessionId = data.session_id;
-  state.questions = data.questions;
-  state.quizIndex = 0;
-  state.lastResult = null;
-  state.startTime = Date.now();
+  box.innerHTML = '';
+  state.banks.forEach((b) => {
+    const card = document.createElement('div');
+    card.className = 'bank-card';
+    const bestText = b.best_score !== null && b.best_score !== undefined
+      ? ` · 我的最佳：${b.best_score} 分 (${b.best_duration}s)`
+      : ' · 尚未挑战';
+    card.innerHTML = `
+      <div>
+        <div class="bank-title">${escapeHtml(b.category)}</div>
+        <div class="bank-meta">共 ${b.question_count} 题${bestText}</div>
+      </div>
+      <div class="bank-actions">
+        <button class="btn ghost sm" data-action="rank">查看排名</button>
+        <button class="btn primary sm" data-action="start">开始测试</button>
+      </div>`;
+    card.querySelector('[data-action="start"]').onclick = () => startBankQuiz(b.category);
+    card.querySelector('[data-action="rank"]').onclick = () => {
+      state.rankRange = 'bank';
+      state.rankCategory = b.category;
+      showView('leaderboard');
+    };
+    box.appendChild(card);
+  });
+}
 
-  $('quiz-combo').classList.add('hidden');
-  $('quiz-start').classList.add('hidden');
-  $('quiz-result').classList.add('hidden');
+async function startBankQuiz(category) {
+  const { data, error } = await sb.rpc('start_bank_quiz', { p_category: category });
+  if (error || !data || data.empty) {
+    alert(error ? `开启题库失败：${error.message}` : '该题库暂无题目。');
+    return;
+  }
+  launchQuizRunner({
+    sessionId: data.session_id,
+    mode: 'bank',
+    category: data.category,
+    questions: data.questions,
+    startIndex: 0,
+    combo: 0,
+    elapsedSec: 0
+  });
+}
+
+// ========== 6. 通用答题界面与退出逻辑 ==========
+function launchQuizRunner({ sessionId, mode, category, questions, startIndex, combo, elapsedSec }) {
+  ['auth', 'daily', 'banks', 'leaderboard', 'admin'].forEach((v) => $(`view-${v}`).classList.add('hidden'));
+  $('view-play').classList.remove('hidden');
   $('quiz-play').classList.remove('hidden');
+  $('quiz-result').classList.add('hidden');
+
+  state.sessionId = sessionId;
+  state.quizMode = mode;
+  state.quizCategory = category;
+  state.questions = questions;
+  state.quizIndex = startIndex;
+  state.lastResult = null;
+  state.startTime = Date.now() - elapsedSec * 1000;
+
+  $('quiz-mode-badge').textContent = mode === 'daily' ? '每日挑战' : category;
+  updateComboBadge(combo);
 
   clearInterval(state.timerId);
-  state.timerId = setInterval(() => {
-    const sec = Math.floor((Date.now() - state.startTime) / 1000);
+  const tick = () => {
+    const sec = Math.max(0, Math.floor((Date.now() - state.startTime) / 1000));
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
     const s = String(sec % 60).padStart(2, '0');
     $('quiz-timer').textContent = `${m}:${s}`;
-  }, 500);
+  };
+  tick();
+  state.timerId = setInterval(tick, 500);
 
   renderQuestion();
 }
+
+function updateComboBadge(combo) {
+  const el = $('quiz-combo');
+  if (combo >= 2) {
+    el.textContent = `连对 ${combo}`;
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+$('exit-quiz-btn').addEventListener('click', () => {
+  const msg = state.quizMode === 'daily'
+    ? '确定暂时退出每日挑战吗？当前进度会保留，今天随时可以继续完成。'
+    : '确定退出当前题库测试吗？未完成的作答不会计入排行榜。';
+  if (!confirm(msg)) return;
+  showView(state.quizMode === 'daily' ? 'daily' : 'banks');
+});
 
 function renderQuestion() {
   const q = state.questions[state.quizIndex];
@@ -234,7 +381,6 @@ $('q-fill-submit').addEventListener('click', () => {
   if (!val) return;
   submitAnswer(val, null);
 });
-
 $('q-fill-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !$('q-fill-submit').disabled) $('q-fill-submit').click();
 });
@@ -290,13 +436,7 @@ async function submitAnswer(userAns, clickedBtn) {
     });
   }
 
-  const comboEl = $('quiz-combo');
-  if (data.combo >= 2) {
-    comboEl.textContent = `连对 ${data.combo}`;
-    comboEl.classList.remove('hidden');
-  } else {
-    comboEl.classList.add('hidden');
-  }
+  updateComboBadge(data.combo);
 
   const fbTitle = $('q-feedback-title');
   fbTitle.textContent = data.is_correct ? '全部正确' : `有误 · 正确内容：${data.correct_answer}`;
@@ -320,25 +460,90 @@ function showResult() {
   const res = state.lastResult;
   $('quiz-play').classList.add('hidden');
   $('quiz-result').classList.remove('hidden');
+
+  const isDaily = state.quizMode === 'daily';
+  $('res-mode-pill').textContent = isDaily ? '每日挑战完成' : `${state.quizCategory} · 练习完成`;
   $('res-score').textContent = `${res.score} 分`;
   $('res-detail').textContent = `共 ${state.questions.length} 题，答对 ${res.correct_count} 题，服务端计时 ${res.duration_sec} 秒`;
+
+  const rankHint = $('res-rank-hint');
+  if (!isDaily && res.bank_rank) {
+    rankHint.textContent = `你在「${state.quizCategory}」题库当前排名：第 ${res.bank_rank} 名 / 共 ${res.bank_total_users} 人`;
+    rankHint.classList.remove('hidden');
+  } else {
+    rankHint.classList.add('hidden');
+  }
+
+  // 每日挑战一天仅 1 次，隐藏“再来一轮”；题库模式可无限次重练
+  $('retry-quiz-btn').classList.toggle('hidden', isDaily);
+  $('goto-rank-btn').textContent = isDaily ? '查看挑战日榜' : '查看本题库排行榜';
 }
 
-// ========== 5. 排行榜（按每日最高分 + 同分按用时排名） ==========
+$('retry-quiz-btn').addEventListener('click', () => {
+  if (state.quizMode === 'bank' && state.quizCategory) {
+    startBankQuiz(state.quizCategory);
+  }
+});
+
+$('goto-rank-btn').addEventListener('click', () => {
+  if (state.quizMode === 'bank') {
+    state.rankRange = 'bank';
+    state.rankCategory = state.quizCategory;
+  } else {
+    state.rankRange = 'day';
+  }
+  showView('leaderboard');
+});
+
+$('back-home-btn').addEventListener('click', () => {
+  showView(state.quizMode === 'daily' ? 'daily' : 'banks');
+});
+
+// ========== 7. 排行榜（挑战日榜 / 挑战周榜 / 题库榜） ==========
 document.querySelectorAll('#rank-tabs .seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('#rank-tabs .seg-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    state.rankRange = btn.dataset.range;
-    loadLeaderboard(state.rankRange);
+    openLeaderboardView(btn.dataset.range, state.rankCategory);
   });
 });
 
-async function loadLeaderboard(range) {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai';
+$('rank-bank-select').addEventListener('change', (e) => {
+  state.rankCategory = e.target.value;
+  loadLeaderboard('bank', state.rankCategory);
+});
+
+async function openLeaderboardView(range, preferredCategory) {
+  state.rankRange = range || 'day';
+  document.querySelectorAll('#rank-tabs .seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.range === state.rankRange);
+  });
+
+  const bankBar = $('rank-bank-bar');
+  if (state.rankRange === 'bank') {
+    bankBar.classList.remove('hidden');
+    if (state.banks.length === 0) {
+      const { data } = await sb.rpc('get_question_banks');
+      state.banks = data || [];
+    }
+    const sel = $('rank-bank-select');
+    sel.innerHTML = state.banks.map((b) => `<option value="${escapeHtml(b.category)}">${escapeHtml(b.category)}</option>`).join('');
+    if (preferredCategory && state.banks.some((b) => b.category === preferredCategory)) {
+      state.rankCategory = preferredCategory;
+    } else if (state.banks.length > 0) {
+      state.rankCategory = state.banks[0].category;
+    }
+    sel.value = state.rankCategory || '';
+    await loadLeaderboard('bank', state.rankCategory);
+  } else {
+    bankBar.classList.add('hidden');
+    await loadLeaderboard(state.rankRange, null);
+  }
+}
+
+async function loadLeaderboard(range, category) {
   const { data, error } = await sb.rpc('get_leaderboard', {
     p_range: range,
-    p_tz: tz
+    p_tz: getTz(),
+    p_category: range === 'bank' ? category : null
   });
 
   const podiumEl = $('podium');
@@ -355,7 +560,7 @@ async function loadLeaderboard(range) {
   const list = data || [];
   if (list.length === 0) {
     podiumEl.innerHTML = '';
-    listEl.innerHTML = '<p class="muted" style="text-align:center;padding:24px 0;">该时段暂无答题记录，快去抢占榜首吧！</p>';
+    listEl.innerHTML = '<p class="muted" style="text-align:center;padding:24px 0;">暂无答题记录，快去抢占榜首吧！</p>';
     myBar.classList.add('hidden');
     return;
   }
@@ -393,58 +598,40 @@ async function loadLeaderboard(range) {
         ? `距离前一名还差 ${scoreDiff} 分`
         : `与前一名同分，用时多 ${Math.max(1, me.duration - prev.duration)} 秒`;
     }
-    myBar.innerHTML = `<span>我的排名：第 ${myIdx + 1} 名（${me.score} 分）</span><span>${gapText}</span>`;
+    myBar.innerHTML = `<span>我的排名：第 ${myIdx + 1} 名（${me.score} 分 · ${me.duration}s）</span><span>${gapText}</span>`;
     myBar.classList.remove('hidden');
   } else {
-    myBar.innerHTML = `<span>本时段尚未上榜</span><span>完成一轮答题即可参与排名</span>`;
+    myBar.innerHTML = `<span>当前尚未上榜</span><span>完成一轮测试即可参与排名</span>`;
     myBar.classList.remove('hidden');
   }
 }
 
-// ========== 6. 管理员题库管理 ==========
-$('adm-type').addEventListener('change', (e) => {
-  $('adm-options-group').classList.toggle('hidden', e.target.value !== 'choice');
-});
-
-$('admin-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const type = $('adm-type').value;
-  const content = $('adm-content').value.trim();
-  const answer = $('adm-answer').value.trim();
-  const explanation = $('adm-exp').value.trim();
-  const options = type === 'choice'
-    ? $('adm-options').value.split('\n').map((s) => s.trim()).filter(Boolean)
-    : null;
-
-  const msgEl = $('adm-msg');
-  if (type === 'choice' && (!options || options.length < 2)) {
-    msgEl.className = 'form-msg';
-    msgEl.textContent = '选择题请至少输入 2 个选项（每行一个）';
-    return;
-  }
-
-  const { error } = await sb.from('questions').insert([{ type, content, options, answer, explanation }]);
-  if (error) {
-    msgEl.className = 'form-msg';
-    msgEl.textContent = `添加失败：${error.message}`;
-  } else {
-    msgEl.className = 'form-msg ok';
-    msgEl.textContent = '题目已成功加入题库';
-    $('admin-form').reset();
-    $('adm-options-group').classList.remove('hidden');
-    loadAdminQuestions();
-  }
-});
+// ========== 8. 管理员题库管理（仅查看筛选与删除） ==========
+$('adm-cat-filter').addEventListener('change', renderAdminList);
 
 async function loadAdminQuestions() {
-  const { data } = await sb.from('questions').select('*').order('id', { ascending: false });
-  const list = data || [];
+  const { data } = await sb.from('questions').select('*').order('id', { ascending: true });
+  state.adminQuestions = data || [];
+  const cats = Array.from(new Set(state.adminQuestions.map((q) => q.category || '未分类')));
+  const sel = $('adm-cat-filter');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="ALL">全部题库</option>' +
+    cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  if (prev && (prev === 'ALL' || cats.includes(prev))) sel.value = prev;
+  renderAdminList();
+}
+
+function renderAdminList() {
+  const filter = $('adm-cat-filter').value;
+  const list = filter === 'ALL'
+    ? state.adminQuestions
+    : state.adminQuestions.filter((q) => (q.category || '未分类') === filter);
   const typeLabel = { choice: '选择', fill: '填空', cloze: '复合填空' };
   $('adm-count').textContent = `${list.length} 题`;
   $('adm-list').innerHTML = list.map((q) => `
     <div class="adm-item">
       <div>
-        <div class="adm-item-title">[${typeLabel[q.type] || q.type}] ${escapeHtml(q.content)}</div>
+        <div class="adm-item-title">[${escapeHtml(q.category || '未分类')} · ${typeLabel[q.type] || q.type}] ${escapeHtml(q.content)}</div>
         <div class="muted">答案：${escapeHtml(q.answer)}</div>
       </div>
       <button class="del-btn" onclick="deleteQuestion(${q.id})">删除</button>
