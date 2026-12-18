@@ -445,9 +445,28 @@ body.is-auth .container {
 .auth-glass.shake { animation: auth-shake 0.34s ease; }
 
 @media (max-width: 560px) {
+  .nav-inner {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .brand { order: 1; }
+  .user-menu { order: 2; }
+  .user-name {
+    display: inline-block;
+    max-width: 100px;
+  }
+  .nav-tabs {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .nav-btn {
+    flex: 1;
+    text-align: center;
+    padding: 7px 6px;
+  }
   .card { padding: 20px; }
-  .brand span:last-child { display: none; }
-  .user-name { display: none; }
   .bank-card { flex-direction: column; align-items: flex-start; }
   .bank-actions { width: 100%; }
   .bank-actions .btn { flex: 1; }
