@@ -381,7 +381,7 @@ async function startBankQuiz(category) {
   });
 }
 
-// ========== 6. 通用答题界面与退出逻辑 ==========
+// ========== 6. 通用答题界面、动效反馈与退出逻辑 ==========
 function launchQuizRunner({ sessionId, mode, category, questions, startIndex, combo, elapsedSec }) {
   ['auth', 'daily', 'banks', 'leaderboard', 'admin'].forEach((v) => $(`view-${v}`).classList.add('hidden'));
   $('view-play').classList.remove('hidden');
@@ -415,11 +415,23 @@ function launchQuizRunner({ sessionId, mode, category, questions, startIndex, co
 function updateComboBadge(combo) {
   const el = $('quiz-combo');
   if (combo >= 2) {
-    el.textContent = `连对 ${combo}`;
-    el.classList.remove('hidden');
+    el.textContent = combo >= 3 ? `连对 ${combo} · 手感火热` : `连对 ${combo}`;
+    el.classList.remove('hidden', 'combo-pop', 'combo-hot');
+    if (combo >= 3) el.classList.add('combo-hot');
+    void el.offsetWidth;
+    el.classList.add('combo-pop');
   } else {
     el.classList.add('hidden');
+    el.classList.remove('combo-hot', 'combo-pop');
   }
+}
+
+function triggerCardFeedback(isCorrect) {
+  const card = $('quiz-play');
+  if (!card) return;
+  card.classList.remove('flash-ok', 'flash-bad');
+  void card.offsetWidth;
+  card.classList.add(isCorrect ? 'flash-ok' : 'flash-bad');
 }
 
 $('exit-quiz-btn').addEventListener('click', () => {
@@ -570,6 +582,7 @@ async function submitAnswer(userAns, clickedBtn) {
   }
 
   updateComboBadge(data.combo);
+  triggerCardFeedback(data.is_correct);
 
   const fbTitle = $('q-feedback-title');
   fbTitle.textContent = data.is_correct ? '全部正确' : `有误 · 正确内容：${data.correct_answer}`;
@@ -588,6 +601,118 @@ $('next-q-btn').addEventListener('click', () => {
   }
 });
 
+// ========== 结算页分数滚动、礼花与战报 ==========
+function animateScoreNumber(el, targetScore) {
+  const duration = targetScore > 0 ? 780 : 100;
+  const start = performance.now();
+  el.classList.remove('score-pop', 'score-gold');
+
+  function frame(now) {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+    const current = Math.round(eased * targetScore);
+    el.textContent = `${current} 分`;
+    if (progress < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      el.textContent = `${targetScore} 分`;
+      if (targetScore >= 90) el.classList.add('score-gold');
+      el.classList.add('score-pop');
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function launchConfetti(intensity = 'good') {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'confetti-canvas';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  const resize = () => {
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+
+  const colors = intensity === 'full'
+    ? ['#d4a644', '#f3d27a', '#18181b', '#059669', '#4f46e5', '#f59e0b']
+    : ['#d4a644', '#f3d27a', '#4f46e5', '#10b981'];
+
+  const particles = [];
+  const spawnBurst = (count, originY = 0.32) => {
+    for (let i = 0; i < count; i++) {
+      const fromLeft = i % 2 === 0;
+      const angle = fromLeft
+        ? (-Math.PI / 3) + (Math.random() - 0.5) * 0.9
+        : (-2 * Math.PI / 3) + (Math.random() - 0.5) * 0.9;
+      const speed = 7 + Math.random() * 9;
+      particles.push({
+        x: fromLeft ? window.innerWidth * 0.18 : window.innerWidth * 0.82,
+        y: window.innerHeight * originY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2,
+        w: 6 + Math.random() * 5,
+        h: 4 + Math.random() * 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.24,
+        alpha: 1
+      });
+    }
+  };
+
+  spawnBurst(intensity === 'full' ? 75 : 42, 0.36);
+  if (intensity === 'full') {
+    setTimeout(() => spawnBurst(55, 0.28), 360);
+  }
+
+  const startTime = performance.now();
+  const maxDuration = intensity === 'full' ? 3200 : 2300;
+
+  function loop(now) {
+    const elapsed = now - startTime;
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.24;
+      p.vx *= 0.985;
+      p.rot += p.vRot;
+      if (elapsed > maxDuration - 700) {
+        p.alpha = Math.max(0, p.alpha - 0.035);
+      }
+
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+
+    if (elapsed < maxDuration) {
+      requestAnimationFrame(loop);
+    } else {
+      canvas.remove();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+function getScoreTier(score) {
+  if (score === 100) return { title: '完美通关 · 运营标杆', sub: '每一处细节都精准无误，直接领跑榜单！' };
+  if (score >= 90) return { title: '表现惊艳 · 稳居前列', sub: '离满分仅一步之遥，保持这个状态！' };
+  if (score >= 80) return { title: '发挥出色 · 扎实过关', sub: '大部分运营标准已牢记于心，冲榜很有希望。' };
+  if (score >= 60) return { title: '稳步提升 · 再刷一轮', sub: '记下刚才标红的几处细节，下一轮轻松突破 90 分。' };
+  return { title: '完成热身 · 渐入佳境', sub: '熟悉题型后分数会涨得很快，建议再来一轮巩固。' };
+}
+
 function showResult() {
   clearInterval(state.timerId);
   const res = state.lastResult;
@@ -596,8 +721,29 @@ function showResult() {
 
   const isDaily = state.quizMode === 'daily';
   $('res-mode-pill').textContent = isDaily ? '每日挑战完成' : `${state.quizCategory} · 练习完成`;
-  $('res-score').textContent = `${res.score} 分`;
-  $('res-detail').textContent = `满分 100 分 · 共 ${state.questions.length} 题（${res.total_blanks} 空），答对 ${res.correct_blanks} 空，用时 ${res.duration_sec} 秒`;
+
+  const scoreEl = $('res-score');
+  animateScoreNumber(scoreEl, res.score);
+
+  const tier = getScoreTier(res.score);
+  const accuracy = res.total_blanks ? Math.round((res.correct_blanks / res.total_blanks) * 100) : 0;
+  $('res-detail').innerHTML = `
+    <div class="result-tier-title">${tier.title}</div>
+    <div class="result-tier-sub">${tier.sub}</div>
+    <div class="result-stats">
+      <div class="result-stat-item">
+        <div class="result-stat-val mono">${res.correct_blanks} / ${res.total_blanks}</div>
+        <div class="result-stat-label">答对空数</div>
+      </div>
+      <div class="result-stat-item">
+        <div class="result-stat-val mono">${accuracy}%</div>
+        <div class="result-stat-label">精准度</div>
+      </div>
+      <div class="result-stat-item">
+        <div class="result-stat-val mono">${res.duration_sec}s</div>
+        <div class="result-stat-label">本次耗时</div>
+      </div>
+    </div>`;
 
   const rankHint = $('res-rank-hint');
   if (!isDaily && res.bank_rank) {
@@ -609,6 +755,12 @@ function showResult() {
 
   $('retry-quiz-btn').classList.toggle('hidden', isDaily);
   $('goto-rank-btn').textContent = isDaily ? '查看挑战日榜' : '查看本题库排行榜';
+
+  if (res.score === 100) {
+    launchConfetti('full');
+  } else if (res.score >= 80) {
+    launchConfetti('good');
+  }
 }
 
 $('retry-quiz-btn').addEventListener('click', () => {
@@ -631,7 +783,7 @@ $('back-home-btn').addEventListener('click', () => {
   showView(state.quizMode === 'daily' ? 'daily' : 'banks');
 });
 
-// ========== 7. 排行榜（挑战日榜 / 挑战周榜 / 题库榜） ==========
+// ========== 7. 排行榜（阶梯领奖台：挑战日榜 / 挑战周榜 / 题库榜） ==========
 document.querySelectorAll('#rank-tabs .seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     openLeaderboardView(btn.dataset.range, state.rankCategory);
@@ -671,6 +823,16 @@ async function openLeaderboardView(range, preferredCategory) {
   }
 }
 
+const getInitials = (name = '') => {
+  const clean = String(name).trim();
+  if (!clean) return '?';
+  return /^[A-Za-z0-9]/.test(clean) ? clean.slice(0, 2).toUpperCase() : clean.slice(0, 1);
+};
+
+const CROWN_SVG = `<svg class="podium-crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <path d="M5 17h14l1.5-9.5-4.7 3.7L12 5l-3.8 6.2L3.5 7.5 5 17zm0 2a1 1 0 0 0 0 2h14a1 1 0 1 0 0-2H5z"/>
+</svg>`;
+
 async function loadLeaderboard(range, category) {
   const { data, error } = await sb.rpc('get_leaderboard', {
     p_range: range,
@@ -683,7 +845,7 @@ async function loadLeaderboard(range, category) {
   const myBar = $('my-rank-bar');
 
   if (error) {
-    podiumEl.innerHTML = '';
+    podiumEl.classList.add('hidden');
     listEl.innerHTML = `<p class="muted" style="text-align:center;padding:24px 0;">加载排行榜失败：${escapeHtml(error.message)}</p>`;
     myBar.classList.add('hidden');
     return;
@@ -691,49 +853,89 @@ async function loadLeaderboard(range, category) {
 
   const list = data || [];
   if (list.length === 0) {
-    podiumEl.innerHTML = '';
-    listEl.innerHTML = '<p class="muted" style="text-align:center;padding:24px 0;">暂无答题记录，快去抢占榜首吧！</p>';
+    podiumEl.classList.add('hidden');
+    listEl.innerHTML = '<p class="muted" style="text-align:center;padding:28px 0;">领奖台虚位以待，完成一轮即可率先登顶！</p>';
     myBar.classList.add('hidden');
     return;
   }
 
+  podiumEl.classList.remove('hidden');
+  // 领奖台视觉顺序：左 2、中 1、右 3
   const top3Order = [1, 0, 2];
   podiumEl.innerHTML = top3Order.map((idx) => {
+    const rankNum = idx + 1;
     const item = list[idx];
-    if (!item) return '<div></div>';
+    if (!item) {
+      return `
+        <div class="podium-slot rank-${rankNum} empty">
+          <div class="podium-user">
+            <div class="podium-avatar">?</div>
+            <div class="podium-name">虚位以待</div>
+            <div class="podium-time">等你挑战</div>
+          </div>
+          <div class="podium-base">${rankNum}</div>
+        </div>`;
+    }
+    const isMe = item.user_id === state.user.id;
     return `
-      <div class="podium-card ${idx === 0 ? 'first' : ''}">
-        <div class="podium-rank">NO.${idx + 1}</div>
-        <div class="podium-name">${escapeHtml(item.nickname)}</div>
-        <div class="podium-score">${item.score}</div>
-        <div class="muted">${item.duration}s</div>
+      <div class="podium-slot rank-${rankNum} ${isMe ? 'is-me' : ''}">
+        <div class="podium-user">
+          ${rankNum === 1 ? CROWN_SVG : ''}
+          <div class="podium-avatar">${escapeHtml(getInitials(item.nickname))}</div>
+          <div class="podium-name" title="${escapeHtml(item.nickname)}">${escapeHtml(item.nickname)}</div>
+          <div class="podium-score mono">${item.score}<span>分</span></div>
+          <div class="podium-time mono">${item.duration}s</div>
+        </div>
+        <div class="podium-base">${rankNum}</div>
       </div>`;
   }).join('');
 
-  listEl.innerHTML = list.slice(3).map((item, i) => `
-    <div class="rank-row ${item.user_id === state.user.id ? 'me' : ''}">
-      <div class="rank-left">
-        <span class="rank-num">${i + 4}</span>
-        <span>${escapeHtml(item.nickname)}</span>
-      </div>
-      <span class="mono"><strong>${item.score} 分</strong> · ${item.duration}s</span>
-    </div>`).join('');
+  listEl.innerHTML = list.slice(3).map((item, i) => {
+    const isMe = item.user_id === state.user.id;
+    return `
+      <div class="rank-row ${isMe ? 'me' : ''}">
+        <div class="rank-left">
+          <span class="rank-num mono">${i + 4}</span>
+          <span class="rank-mini-avatar">${escapeHtml(getInitials(item.nickname))}</span>
+          <span class="rank-row-name">${escapeHtml(item.nickname)}</span>
+        </div>
+        <div class="rank-row-stat mono">
+          <strong>${item.score} 分</strong>
+          <span class="muted">${item.duration}s</span>
+        </div>
+      </div>`;
+  }).join('');
 
   const myIdx = list.findIndex((x) => x.user_id === state.user.id);
   if (myIdx !== -1) {
     const me = list[myIdx];
-    let gapText = '当前稳居第一';
-    if (myIdx > 0) {
+    let gapText = '';
+    if (myIdx === 0) {
+      if (list[1]) {
+        const leadScore = me.score - list[1].score;
+        gapText = leadScore > 0
+          ? `领先第 2 名 ${leadScore} 分`
+          : `与第 2 名同分，快 ${Math.max(1, list[1].duration - me.duration)} 秒`;
+      } else {
+        gapText = '独占榜首，等待挑战者';
+      }
+    } else if (myIdx === 3) {
+      const third = list[2];
+      const diff = third.score - me.score;
+      gapText = diff > 0
+        ? `距领奖台仅差 ${diff} 分`
+        : `距领奖台仅差 ${Math.max(1, me.duration - third.duration)} 秒`;
+    } else {
       const prev = list[myIdx - 1];
-      const scoreDiff = prev.score - me.score;
-      gapText = scoreDiff > 0
-        ? `距离前一名还差 ${scoreDiff} 分`
-        : `与前一名同分，用时多 ${Math.max(1, me.duration - prev.duration)} 秒`;
+      const diff = prev.score - me.score;
+      gapText = diff > 0
+        ? `超越前一名还差 ${diff} 分`
+        : `同分差 ${Math.max(1, me.duration - prev.duration)} 秒即可反超`;
     }
-    myBar.innerHTML = `<span>我的排名：第 ${myIdx + 1} 名（${me.score} 分 · ${me.duration}s）</span><span>${gapText}</span>`;
+    myBar.innerHTML = `<span>我的位置：第 ${myIdx + 1} 名（${me.score} 分 · ${me.duration}s）</span><span class="my-rank-gap">${gapText}</span>`;
     myBar.classList.remove('hidden');
   } else {
-    myBar.innerHTML = `<span>当前尚未上榜</span><span>完成一轮测试即可参与排名</span>`;
+    myBar.innerHTML = `<span>当前尚未上榜</span><span class="my-rank-gap">完成一轮即可冲击领奖台</span>`;
     myBar.classList.remove('hidden');
   }
 }
