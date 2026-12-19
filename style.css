@@ -221,7 +221,7 @@ input:focus, textarea:focus, select:focus {
 }
 .result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
 
-/* 排行榜（领奖台荣誉视觉） */
+/* 排行榜（领奖台荣誉铭牌风 · 无圆圈头像） */
 .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
 .segment { display: flex; background: var(--bg); padding: 3px; border-radius: 9px; }
 .seg-btn {
@@ -244,10 +244,10 @@ input:focus, textarea:focus, select:focus {
 .podium {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1.12fr 1fr;
+  grid-template-columns: 1fr 1.14fr 1fr;
   gap: 10px;
   align-items: end;
-  padding: 26px 14px 0;
+  padding: 28px 14px 0;
   margin-bottom: 20px;
   border-radius: 16px;
   background:
@@ -278,89 +278,62 @@ input:focus, textarea:focus, select:focus {
   flex-direction: column;
   align-items: center;
   width: 100%;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  padding: 0 4px;
 }
 
 .podium-crown {
   width: 24px;
   height: 24px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   color: #c8962e;
   filter: drop-shadow(0 2px 6px rgba(200, 150, 46, 0.35));
 }
 
-.podium-avatar {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 17px;
-  color: #1f2937;
-  background: #ffffff;
-  margin-bottom: 8px;
-  box-shadow: 0 6px 16px rgba(17, 24, 39, 0.08);
-}
-.rank-1 .podium-avatar {
-  width: 58px;
-  height: 58px;
-  font-size: 20px;
-  color: #7c580c;
-  background: linear-gradient(145deg, #fffdf5 0%, #fae9be 100%);
-  border: 2.5px solid #d4a644;
-  box-shadow: 0 8px 22px rgba(212, 166, 68, 0.32);
-}
-.rank-2 .podium-avatar {
-  color: #334155;
-  background: linear-gradient(145deg, #ffffff 0%, #e8edf3 100%);
-  border: 2.5px solid #94a3b8;
-}
-.rank-3 .podium-avatar {
-  color: #784421;
-  background: linear-gradient(145deg, #fffaf5 0%, #f3dfc8 100%);
-  border: 2.5px solid #c08552;
-}
-.podium-slot.is-me .podium-avatar::after {
-  content: '我';
-  position: absolute;
-  right: -4px;
-  bottom: -2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #18181b;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-  border: 2px solid #fff;
+.podium-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
 }
 
 .podium-name {
-  max-width: 100%;
-  padding: 0 4px;
-  font-weight: 600;
-  font-size: 13.5px;
+  font-weight: 700;
+  font-size: 14.5px;
   color: #111827;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rank-1 .podium-name { font-size: 15px; font-weight: 700; }
+.rank-1 .podium-name { font-size: 16.5px; letter-spacing: 0.01em; }
+
+.me-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #18181b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
 
 .podium-score {
-  margin-top: 2px;
-  font-size: 19px;
+  margin-top: 4px;
+  font-size: 20px;
   font-weight: 800;
-  color: #111827;
+  color: #1f2937;
   line-height: 1.2;
 }
-.rank-1 .podium-score { font-size: 22px; color: #9a6d14; }
+.rank-1 .podium-score { font-size: 24px; color: #9a6d14; }
+.rank-2 .podium-score { color: #334155; }
+.rank-3 .podium-score { color: #8c552b; }
 .podium-score span { font-size: 11px; font-weight: 600; margin-left: 2px; opacity: 0.7; }
-.podium-time { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.podium-time { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
 .podium-base {
   position: relative;
@@ -375,7 +348,7 @@ input:focus, textarea:focus, select:focus {
   user-select: none;
 }
 .rank-1 .podium-base {
-  height: 82px;
+  height: 84px;
   font-size: 32px;
   color: rgba(255, 255, 255, 0.92);
   background: linear-gradient(180deg, #e7c268 0%, #c49330 100%);
@@ -394,27 +367,20 @@ input:focus, textarea:focus, select:focus {
   100% { transform: translateX(120%); }
 }
 .rank-2 .podium-base {
-  height: 58px;
+  height: 60px;
   color: rgba(255, 255, 255, 0.9);
   background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 .rank-3 .podium-base {
-  height: 42px;
+  height: 44px;
   font-size: 22px;
   color: rgba(255, 255, 255, 0.9);
   background: linear-gradient(180deg, #d9a77e 0%, #b0764a 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
-.podium-slot.empty .podium-avatar {
-  background: transparent;
-  border: 1.5px dashed #cbd5e1;
-  color: #9ca3af;
-  box-shadow: none;
-  font-size: 15px;
-}
-.podium-slot.empty .podium-name { color: #9ca3af; font-weight: 500; font-size: 12.5px; }
+.podium-slot.empty .podium-name { color: #9ca3af; font-weight: 500; font-size: 13px; }
 .podium-slot.empty .podium-base {
   background: rgba(203, 213, 225, 0.32);
   color: rgba(148, 163, 184, 0.6);
@@ -424,17 +390,12 @@ input:focus, textarea:focus, select:focus {
 .rank-list { display: flex; flex-direction: column; gap: 8px; }
 .rank-row {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 11px 14px; border-radius: 12px; border: 1px solid var(--border);
+  padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border);
   background: #fff; font-size: 14px; transition: border-color 0.15s;
 }
 .rank-row.me { border-color: #18181b; background: #f8fafc; font-weight: 600; }
-.rank-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rank-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .rank-num { width: 22px; font-weight: 700; color: var(--muted); text-align: center; font-size: 13px; flex-shrink: 0; }
-.rank-mini-avatar {
-  width: 28px; height: 28px; border-radius: 50%; background: var(--bg);
-  color: #4b5563; font-size: 12px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0;
-}
-.rank-row.me .rank-mini-avatar { background: #18181b; color: #fff; }
 .rank-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-row-stat { display: flex; align-items: baseline; gap: 6px; flex-shrink: 0; }
 
