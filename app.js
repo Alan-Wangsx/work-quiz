@@ -783,7 +783,7 @@ $('back-home-btn').addEventListener('click', () => {
   showView(state.quizMode === 'daily' ? 'daily' : 'banks');
 });
 
-// ========== 7. 排行榜（阶梯领奖台：挑战日榜 / 挑战周榜 / 题库榜） ==========
+// ========== 7. 排行榜（领奖台荣誉铭牌风：挑战日榜 / 挑战周榜 / 题库榜） ==========
 document.querySelectorAll('#rank-tabs .seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     openLeaderboardView(btn.dataset.range, state.rankCategory);
@@ -822,12 +822,6 @@ async function openLeaderboardView(range, preferredCategory) {
     await loadLeaderboard(state.rankRange, null);
   }
 }
-
-const getInitials = (name = '') => {
-  const clean = String(name).trim();
-  if (!clean) return '?';
-  return /^[A-Za-z0-9]/.test(clean) ? clean.slice(0, 2).toUpperCase() : clean.slice(0, 1);
-};
 
 const CROWN_SVG = `<svg class="podium-crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
   <path d="M5 17h14l1.5-9.5-4.7 3.7L12 5l-3.8 6.2L3.5 7.5 5 17zm0 2a1 1 0 0 0 0 2h14a1 1 0 1 0 0-2H5z"/>
@@ -869,7 +863,6 @@ async function loadLeaderboard(range, category) {
       return `
         <div class="podium-slot rank-${rankNum} empty">
           <div class="podium-user">
-            <div class="podium-avatar">?</div>
             <div class="podium-name">虚位以待</div>
             <div class="podium-time">等你挑战</div>
           </div>
@@ -881,8 +874,10 @@ async function loadLeaderboard(range, category) {
       <div class="podium-slot rank-${rankNum} ${isMe ? 'is-me' : ''}">
         <div class="podium-user">
           ${rankNum === 1 ? CROWN_SVG : ''}
-          <div class="podium-avatar">${escapeHtml(getInitials(item.nickname))}</div>
-          <div class="podium-name" title="${escapeHtml(item.nickname)}">${escapeHtml(item.nickname)}</div>
+          <div class="podium-name-wrap">
+            <span class="podium-name" title="${escapeHtml(item.nickname)}">${escapeHtml(item.nickname)}</span>
+            ${isMe ? '<span class="me-badge">我</span>' : ''}
+          </div>
           <div class="podium-score mono">${item.score}<span>分</span></div>
           <div class="podium-time mono">${item.duration}s</div>
         </div>
@@ -896,8 +891,8 @@ async function loadLeaderboard(range, category) {
       <div class="rank-row ${isMe ? 'me' : ''}">
         <div class="rank-left">
           <span class="rank-num mono">${i + 4}</span>
-          <span class="rank-mini-avatar">${escapeHtml(getInitials(item.nickname))}</span>
           <span class="rank-row-name">${escapeHtml(item.nickname)}</span>
+          ${isMe ? '<span class="me-badge">我</span>' : ''}
         </div>
         <div class="rank-row-stat mono">
           <strong>${item.score} 分</strong>
