@@ -29,6 +29,7 @@ const state = {
   rankRange: 'day',      // 'day' | 'week' | 'bank'
   rankCategory: null,
   banks: [],
+  dailyStatus: null,
   adminQuestions: []
 };
 
@@ -76,6 +77,7 @@ function scheduleIdleCheck() {
 async function performLogout(reason = '') {
   clearTimeout(idleTimerId);
   clearInterval(state.timerId);
+  stopTour();
   window.sessionStorage.removeItem(LAST_ACTIVE_KEY);
   await sb.auth.signOut();
   state.user = null;
@@ -136,9 +138,180 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
         : '确定离开当前题库练习吗？未完成的练习不会计入排名。';
       if (!confirm(tip)) return;
     }
-    showView(btn.dataset.view);
+    const targetView = btn.dataset.view;
+    showView(targetView);
+
+    // 若新手引导正等待用户点击该导航按钮，则自动推进到下一步
+    if (tour.active) {
+      const step = TOUR_STEPS[tour.index];
+      if (step && step.mode === 'click' && step.expectView === targetView) {
+        setTimeout(() => goTourStep(tour.index + 1), 160);
+      }
+    }
   });
 });
+
+// ========== 游戏式聚光灯新手引导（无跳过按钮） ==========
+const TOUR_STEPS = [
+  {
+    selector: '.nav-btn[data-view="banks"]',
+    mode: 'click',
+    expectView: 'banks',
+    title: '第一步 · 先认识专项题库',
+    text: '欢迎加入！请先点击上方高亮的「题库」按钮，酒店各部门的运营标准都按专题整理在这里。'
+  },
+  {
+    selector: '#view-banks .card',
+    mode: 'next',
+    btnText: '下一步',
+    title: '不限次数 · 先练熟再冲榜',
+    text: '在题库页可选择任意专题反复练习、不限次数。完成任意 1 个题库后，就能自动解锁「每日挑战」。'
+  },
+  {
+    selector: '.nav-btn[data-view="daily"]',
+    mode: 'click',
+    expectView: 'daily',
+    title: '第二步 · 了解每日挑战',
+    text: '现在请点击上方高亮的「每日挑战」按钮，看看每天的统一测试是怎么玩的。'
+  },
+  {
+    selector: '#daily-hero-card',
+    mode: 'next',
+    btnText: '下一步',
+    title: '每日 5 题 · 全员同卷',
+    text: '每日挑战从全部题库随机抽取 5 题，全员题目一致、满分 100 分，每人每天仅限 1 次（中途退出会保留进度）。当前为锁定状态，完成任意题库后自动解锁。'
+  },
+  {
+    selector: '.nav-btn[data-view="leaderboard"]',
+    mode: 'click',
+    expectView: 'leaderboard',
+    title: '第三步 · 查看荣誉排行榜',
+    text: '最后请点击上方高亮的「排行榜」按钮，看看哪里可以查看大家的实时名次。'
+  },
+  {
+    selector: '#view-leaderboard .card',
+    mode: 'next',
+    btnText: '前往题库开始练习',
+    isFinal: true,
+    title: '随时追踪名次 · 冲击领奖台',
+    text: '这里可自由切换「挑战日榜」「挑战周榜」和各「题库榜」。推荐你现在先完成一个专项题库熟悉内容，再回来尝试每日挑战！'
+  }
+];
+
+const tour = { active: false, index: 0 };
+
+function startTour() {
+  if (tour.active) return;
+  tour.active = true;
+  tour.index = 0;
+  $('tour-layer').classList.remove('hidden');
+  goTourStep(0);
+}
+
+function stopTour() {
+  tour.active = false;
+  $('tour-layer').classList.add('hidden');
+}
+
+function goTourStep(idx) {
+  if (!tour.active) return;
+  if (idx >= TOUR_STEPS.length) {
+    finishTour();
+    return;
+  }
+  tour.index = idx;
+  const step = TOUR_STEPS[idx];
+
+  $('tour-step-badge').textContent = `新手引导 · ${idx + 1} / ${TOUR_STEPS.length}`;
+  $('tour-title').textContent = step.title;
+  $('tour-text').textContent = step.text;
+
+  const nextBtn = $('tour-next-btn');
+  const clickHint = $('tour-click-hint');
+  if (step.mode === 'click') {
+    nextBtn.classList.add('hidden');
+    clickHint.classList.remove('hidden');
+  } else {
+    clickHint.classList.add('hidden');
+    nextBtn.textContent = step.btnText || '下一步';
+    nextBtn.classList.remove('hidden');
+  }
+
+  requestAnimationFrame(() => positionTourSpotlight());
+}
+
+function positionTourSpotlight() {
+  if (!tour.active) return;
+  const step = TOUR_STEPS[tour.index];
+  const target = document.querySelector(step.selector);
+  if (!target) return;
+
+  const rawRect = target.getBoundingClientRect();
+  if (rawRect.top < 0 || rawRect.bottom > window.innerHeight) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  const r = target.getBoundingClientRect();
+  const pad = step.mode === 'click' ? 6 : 8;
+  const top = Math.max(0, r.top - pad);
+  const left = Math.max(0, r.left - pad);
+  const width = Math.min(window.innerWidth - left, r.width + pad * 2);
+  const height = Math.min(window.innerHeight - top, r.height + pad * 2);
+  const right = left + width;
+  const bottom = top + height;
+
+  // 四块遮罩围出精准镂空，确保目标按钮可原生点击且不受导航栏层级限制
+  Object.assign($('tour-mask-top').style, { top: '0px', left: '0px', width: '100vw', height: `${top}px` });
+  Object.assign($('tour-mask-bottom').style, { top: `${bottom}px`, left: '0px', width: '100vw', height: `${Math.max(0, window.innerHeight - bottom)}px` });
+  Object.assign($('tour-mask-left').style, { top: `${top}px`, left: '0px', width: `${left}px`, height: `${height}px` });
+  Object.assign($('tour-mask-right').style, { top: `${top}px`, left: `${right}px`, width: `${Math.max(0, window.innerWidth - right)}px`, height: `${height}px` });
+
+  const ring = $('tour-ring');
+  Object.assign(ring.style, { top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px` });
+  ring.classList.toggle('click-pulse', step.mode === 'click');
+  ring.classList.toggle('block-clicks', step.mode !== 'click');
+
+  // 智能定位气泡（优先在下方，空间不足自动切到上方或屏幕底部安全区）
+  const pop = $('tour-popover');
+  const popW = pop.offsetWidth || 320;
+  const popH = pop.offsetHeight || 168;
+  const gap = 14;
+  let popTop = bottom + gap;
+  if (popTop + popH > window.innerHeight - 12) {
+    popTop = top - popH - gap;
+  }
+  if (popTop < 12) {
+    popTop = Math.max(12, window.innerHeight - popH - 16);
+  }
+  let popLeft = left + width / 2 - popW / 2;
+  popLeft = Math.max(12, Math.min(popLeft, window.innerWidth - popW - 12));
+
+  pop.style.top = `${popTop}px`;
+  pop.style.left = `${popLeft}px`;
+}
+
+async function finishTour() {
+  stopTour();
+  if (state.dailyStatus) state.dailyStatus.has_seen_tutorial = true;
+  sb.rpc('mark_tutorial_seen').then(() => {});
+  showView('banks');
+}
+
+$('tour-next-btn').addEventListener('click', () => {
+  const step = TOUR_STEPS[tour.index];
+  if (step && step.isFinal) {
+    finishTour();
+  } else {
+    goTourStep(tour.index + 1);
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (tour.active) positionTourSpotlight();
+});
+window.addEventListener('scroll', () => {
+  if (tour.active) positionTourSpotlight();
+}, { passive: true });
 
 // ========== 3. 登录页交互、账号登录与修改密码 ==========
 (function setAuthGreeting() {
@@ -264,17 +437,58 @@ async function initSession() {
   showView('daily');
 }
 
-// ========== 4. 每日挑战首页 ==========
+// ========== 4. 每日挑战首页（新手锁定 + 未做题库实时检测） ==========
 async function loadDailyStatus() {
   const { data, error } = await sb.rpc('get_daily_status', { p_tz: getTz() });
+  const heroCard = $('daily-hero-card');
+  const lockPill = $('daily-lock-pill');
+  const lockActions = $('daily-lock-actions');
+  const newBankBanner = $('daily-new-bank-banner');
   const doneBox = $('daily-done-box');
   const startBtn = $('start-daily-btn');
+
   doneBox.classList.add('hidden');
+  newBankBanner.classList.add('hidden');
+  lockPill.classList.add('hidden');
+  lockActions.classList.add('hidden');
+  heroCard.classList.remove('is-locked');
   startBtn.classList.remove('hidden');
+  startBtn.disabled = false;
 
   if (error || !data) return;
+  state.dailyStatus = data;
 
   $('daily-date-pill').textContent = data.challenge_date;
+
+  const completedBankCount = Number(data.completed_bank_count || 0);
+  const hasSeenTutorial = Boolean(data.has_seen_tutorial);
+  const unpracticedBanks = Array.isArray(data.unpracticed_banks) ? data.unpracticed_banks : [];
+
+  // 规则 1：从未完成过任何专项题库且今日未开始 -> 灰色锁定每日挑战
+  if (completedBankCount === 0 && data.status === 'none') {
+    heroCard.classList.add('is-locked');
+    lockPill.classList.remove('hidden');
+    lockActions.classList.remove('hidden');
+    $('daily-title').textContent = '每日挑战（暂未解锁）';
+    $('daily-desc').textContent = '请先完成任意 1 个专项题库练习，熟悉运营标准后将自动解锁每日挑战。';
+    startBtn.textContent = '完成任意题库后解锁';
+    startBtn.disabled = true;
+
+    // 首次登录且未看过教程 -> 自动启动游戏式聚光灯引导
+    if (!hasSeenTutorial && !tour.active) {
+      setTimeout(() => startTour(), 260);
+    } else if (tour.active) {
+      setTimeout(() => positionTourSpotlight(), 80);
+    }
+    return;
+  }
+
+  // 规则 2：已解锁且存在完全没做过的题库 -> 页面醒目提示
+  if (unpracticedBanks.length > 0 && data.status === 'none') {
+    newBankBanner.textContent = `提示：当前有尚未练习的题库「${unpracticedBanks.join('、')}」，直接挑战可能会碰到陌生题目。`;
+    newBankBanner.classList.remove('hidden');
+  }
+
   if (data.status === 'done') {
     $('daily-title').textContent = '今日挑战已完成';
     $('daily-desc').textContent = '从全部题库随机抽取 5 道题，全员题目一致，每人每日仅限挑战 1 次。';
@@ -293,7 +507,58 @@ async function loadDailyStatus() {
   }
 }
 
-$('start-daily-btn').addEventListener('click', startDailyChallenge);
+$('lock-goto-banks-btn').addEventListener('click', () => showView('banks'));
+$('replay-tutorial-btn').addEventListener('click', () => startTour());
+
+// 点击“开始今日挑战”时实时复检未做题库，有则弹窗二次确认
+$('start-daily-btn').addEventListener('click', async () => {
+  const startBtn = $('start-daily-btn');
+  const prevText = startBtn.textContent;
+  startBtn.disabled = true;
+  startBtn.textContent = '检查题库状态...';
+
+  try {
+    const { data } = await sb.rpc('get_daily_status', { p_tz: getTz() });
+    if (data) {
+      state.dailyStatus = data;
+      const completedCount = Number(data.completed_bank_count || 0);
+      const unpracticed = Array.isArray(data.unpracticed_banks) ? data.unpracticed_banks : [];
+
+      if (completedCount === 0 && data.status === 'none') {
+        loadDailyStatus();
+        return;
+      }
+
+      if (unpracticed.length > 0 && data.status === 'none') {
+        $('new-bank-tags').innerHTML = unpracticed
+          .map((cat) => `<span class="new-bank-tag">${escapeHtml(cat)}</span>`)
+          .join('');
+        $('new-bank-modal').classList.remove('hidden');
+        return;
+      }
+    }
+    await startDailyChallenge();
+  } finally {
+    if (!$('daily-hero-card').classList.contains('is-locked')) {
+      startBtn.disabled = false;
+      startBtn.textContent = prevText;
+    }
+  }
+});
+
+$('close-new-bank-btn').addEventListener('click', () => $('new-bank-modal').classList.add('hidden'));
+$('new-bank-modal').addEventListener('click', (e) => {
+  if (e.target === $('new-bank-modal')) $('new-bank-modal').classList.add('hidden');
+});
+$('modal-goto-banks-btn').addEventListener('click', () => {
+  $('new-bank-modal').classList.add('hidden');
+  showView('banks');
+});
+$('modal-continue-daily-btn').addEventListener('click', () => {
+  $('new-bank-modal').classList.add('hidden');
+  startDailyChallenge();
+});
+
 $('daily-rank-btn').addEventListener('click', () => {
   state.rankRange = 'day';
   showView('leaderboard');
@@ -362,6 +627,10 @@ async function loadBanks() {
     };
     box.appendChild(card);
   });
+
+  if (tour.active) {
+    setTimeout(() => positionTourSpotlight(), 80);
+  }
 }
 
 async function startBankQuiz(category) {
@@ -850,6 +1119,7 @@ async function loadLeaderboard(range, category) {
     podiumEl.classList.add('hidden');
     listEl.innerHTML = '<p class="muted" style="text-align:center;padding:28px 0;">领奖台虚位以待，完成一轮即可率先登顶！</p>';
     myBar.classList.add('hidden');
+    if (tour.active) setTimeout(() => positionTourSpotlight(), 80);
     return;
   }
 
@@ -932,6 +1202,10 @@ async function loadLeaderboard(range, category) {
   } else {
     myBar.innerHTML = `<span>当前尚未上榜</span><span class="my-rank-gap">完成一轮即可冲击领奖台</span>`;
     myBar.classList.remove('hidden');
+  }
+
+  if (tour.active) {
+    setTimeout(() => positionTourSpotlight(), 80);
   }
 }
 
