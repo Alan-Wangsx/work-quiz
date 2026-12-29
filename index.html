@@ -78,14 +78,25 @@
 
     <!-- 2. 每日挑战首页 -->
     <section id="view-daily" class="hidden">
-      <div class="card hero-card">
-        <span class="pill" id="daily-date-pill"></span>
+      <div id="daily-hero-card" class="card hero-card">
+        <div class="daily-head-pills">
+          <span class="pill" id="daily-date-pill"></span>
+          <span class="pill lock-pill hidden" id="daily-lock-pill">暂未解锁</span>
+        </div>
         <h2 id="daily-title">每日挑战</h2>
         <p class="muted" id="daily-desc">从全部题库随机抽取 5 道题，全员题目一致，每人每日仅限挑战 1 次。</p>
+
+        <div id="daily-new-bank-banner" class="new-bank-banner hidden"></div>
         <div id="daily-done-box" class="done-box hidden"></div>
+
         <div class="result-actions">
           <button id="start-daily-btn" class="btn primary">开始今日挑战</button>
           <button id="daily-rank-btn" class="btn ghost">查看挑战日榜</button>
+        </div>
+
+        <div id="daily-lock-actions" class="daily-lock-actions hidden">
+          <button id="lock-goto-banks-btn" class="btn primary">前往专项题库解锁</button>
+          <button id="replay-tutorial-btn" class="text-btn">重看新手引导</button>
         </div>
       </div>
     </section>
@@ -142,7 +153,7 @@
       <div id="quiz-result" class="card hero-card hidden">
         <span class="pill" id="res-mode-pill">本次完成</span>
         <div class="result-score" id="res-score">0 分</div>
-        <p class="muted" id="res-detail"></p>
+        <div class="muted" id="res-detail"></div>
         <p class="rank-highlight hidden" id="res-rank-hint"></p>
         <div class="result-actions">
           <button id="retry-quiz-btn" class="btn primary">再来一轮</button>
@@ -209,6 +220,45 @@
         <p id="pwd-msg" class="form-msg hidden"></p>
         <button type="submit" class="btn primary full">保存新密码</button>
       </form>
+    </div>
+  </div>
+
+  <!-- 未做题库提醒弹窗（点击开始今日挑战时弹出） -->
+  <div id="new-bank-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="section-head" style="margin-bottom: 10px;">
+        <h3>发现尚未练习的题库</h3>
+        <button id="close-new-bank-btn" class="text-btn">关闭</button>
+      </div>
+      <p class="muted" style="margin-bottom: 12px;">
+        系统检测到以下题库你还没有练习过：
+      </p>
+      <div id="new-bank-tags" class="new-bank-tags"></div>
+      <p class="new-bank-warn">
+        每日挑战会从<strong>全部题库</strong>中随机抽题，现在直接挑战可能会碰到陌生题目，且今日仅限挑战 1 次。是否先去练习？
+      </p>
+      <div class="modal-actions">
+        <button id="modal-goto-banks-btn" class="btn primary full">先去练习未做题库</button>
+        <button id="modal-continue-daily-btn" class="btn ghost full">仍要直接开始每日挑战</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 游戏式聚光灯新手引导层（无跳过按钮） -->
+  <div id="tour-layer" class="tour-layer hidden" aria-live="polite">
+    <div id="tour-mask-top" class="tour-mask"></div>
+    <div id="tour-mask-bottom" class="tour-mask"></div>
+    <div id="tour-mask-left" class="tour-mask"></div>
+    <div id="tour-mask-right" class="tour-mask"></div>
+    <div id="tour-ring" class="tour-ring"></div>
+    <div id="tour-popover" class="tour-popover">
+      <div class="tour-step-badge" id="tour-step-badge">新手引导 · 1 / 6</div>
+      <h4 class="tour-title" id="tour-title"></h4>
+      <p class="tour-text" id="tour-text"></p>
+      <div class="tour-footer">
+        <span class="tour-hint hidden" id="tour-click-hint">👆 请点击高亮区域继续</span>
+        <button type="button" id="tour-next-btn" class="btn primary sm hidden">下一步</button>
+      </div>
     </div>
   </div>
 
