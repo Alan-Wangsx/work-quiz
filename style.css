@@ -83,6 +83,90 @@ body {
   font-weight: 600;
 }
 
+/* 每日挑战锁定态与未做题库提醒 */
+.daily-head-pills {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.pill.lock-pill {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+#daily-hero-card.is-locked {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+  box-shadow: none;
+}
+#daily-hero-card.is-locked h2,
+#daily-hero-card.is-locked #daily-desc {
+  color: #6b7280;
+}
+#daily-hero-card.is-locked #daily-date-pill {
+  background: #e5e7eb;
+  color: #6b7280;
+}
+#daily-hero-card.is-locked #start-daily-btn {
+  background: #9ca3af;
+  color: #ffffff;
+  cursor: not-allowed;
+}
+#daily-hero-card.is-locked #start-daily-btn:hover {
+  background: #9ca3af;
+}
+.daily-lock-actions {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed #d1d5db;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.new-bank-banner {
+  margin: 16px auto 0;
+  padding: 10px 14px;
+  max-width: 440px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.new-bank-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.new-bank-tag {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.new-bank-warn {
+  font-size: 13.5px;
+  color: #374151;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  line-height: 1.55;
+}
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* 题库卡片网格 */
 .banks-grid { display: flex; flex-direction: column; gap: 12px; }
 .bank-card {
@@ -119,7 +203,8 @@ input:focus, textarea:focus, select:focus {
 }
 .btn.sm { padding: 7px 13px; font-size: 13px; border-radius: 8px; }
 .btn.primary { background: var(--accent); color: #fff; }
-.btn.primary:hover { background: var(--accent-hover); }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn.primary:disabled { opacity: 0.7; cursor: not-allowed; }
 .btn.ghost { background: #fff; border-color: var(--border); color: var(--text); }
 .btn.ghost:hover { background: var(--bg); }
 .btn.full { width: 100%; }
@@ -425,7 +510,7 @@ input:focus, textarea:focus, select:focus {
 .adm-item-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
 .del-btn { border: none; background: var(--danger-bg); color: var(--danger); padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; flex-shrink: 0; }
 
-/* 修改密码弹窗 */
+/* 弹窗 */
 .modal {
   position: fixed;
   inset: 0;
@@ -438,12 +523,91 @@ input:focus, textarea:focus, select:focus {
 }
 .modal-card {
   width: 100%;
-  max-width: 380px;
+  max-width: 390px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 24px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.14);
+}
+
+/* ========== 游戏式聚光灯新手引导 ========== */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  pointer-events: none;
+}
+.tour-mask {
+  position: fixed;
+  background: rgba(15, 23, 42, 0.72);
+  pointer-events: auto;
+  transition: all 0.22s ease;
+}
+.tour-ring {
+  position: fixed;
+  z-index: 86;
+  border-radius: 12px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.45);
+  pointer-events: none;
+  transition: all 0.22s ease;
+}
+.tour-ring.block-clicks {
+  pointer-events: auto;
+}
+.tour-ring.click-pulse {
+  animation: tourPulse 1.5s ease-in-out infinite;
+}
+@keyframes tourPulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.45); }
+  50% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0.18); }
+}
+
+.tour-popover {
+  position: fixed;
+  z-index: 88;
+  width: min(332px, calc(100vw - 24px));
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 20px 46px rgba(15, 23, 42, 0.28);
+  pointer-events: auto;
+  transition: top 0.22s ease, left 0.22s ease;
+}
+.tour-step-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.tour-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.tour-text {
+  font-size: 13.5px;
+  color: #4b5563;
+  line-height: 1.6;
+}
+.tour-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.tour-hint {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 /* ========== 登录页全屏磨砂玻璃（方案 A · 克制中性风格） ========== */
